@@ -16,4 +16,4 @@ jobs:
       - run: npm test
       - run: npm run frames && git diff --exit-code docs/FRAME_MAP.md
       - run: npm run generate:api && git diff --exit-code packages/api-client/src/schema.d.ts
-      - run: npm run build
+      - run: npm run build:hosting

@@ -58,3 +58,9 @@ Browser tests use installed Google Chrome, one worker, the local API, and the se
 DM Sans and Fraunces are bundled with the supplied SIL Open Font Licenses. Illustrations come from the owner-supplied MerryCircle design package and depict fictional gatherings, not actual attendees. See `public/licenses/` and [asset records](docs/ASSETS.md).
 
 Production builds are separate in `dist/web` and `dist/admin`. Future hosting must serve `/`, `/admin/`, and `/api` under one HTTPS origin with correct SPA fallbacks. Publishing is a separate explicit decision; this repository has not been deployed.
+
+## Render + Vercel pilot
+
+`npm run build:hosting` packages the separate apps in `dist/site` for one Vercel project. `vercel.json` sends `/api` to the exact HTTPS Render origin in Vercel's `MERRYCIRCLE_API_ORIGIN` environment setting and provides both SPA fallbacks. No database credentials belong in Vercel. `node scripts/check-hosting.mjs` rehearses the built paths, assets and session-cookie proxy locally with the backend running.
+
+Follow the [complete setup guide](https://github.com/gitmen321/merrycircle-server/blob/main/docs/HOSTING_RENDER_VERCEL.md) for Render variables, Supabase session-pooler credentials, origin matching, admin promotion and checks before sharing. This prepares configuration; it does not create or deploy cloud services. Free Render sleep delays inbox jobs and initial requests.

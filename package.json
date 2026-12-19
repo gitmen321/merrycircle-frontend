@@ -8,6 +8,7 @@
     "dev": "vite --config vite.config.ts --bypass-lock",
     "dev:admin": "vite --config vite.admin.config.ts --bypass-lock",
     "build": "vite build --config vite.config.ts && vite build --config vite.admin.config.ts",
+    "build:hosting": "npm run build && node scripts/package-hosting.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "generate:api": "openapi-typescript packages/api-client/openapi.json -o packages/api-client/src/schema.d.ts && prettier --write packages/api-client/src/schema.d.ts",
