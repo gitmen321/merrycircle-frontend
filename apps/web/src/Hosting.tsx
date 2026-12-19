@@ -59,7 +59,7 @@ export function HostDashboard() {
   return (
     <main className="container" tabIndex={-1}>
       <div className="eyebrow">Host mode</div>
-      <div className="row">
+      <div className="row host-dashboard-heading">
         <div>
           <h1>Hello, {session.user?.display_name}.</h1>
           <p className="muted">A little hospitality goes a long way.</p>
@@ -84,7 +84,7 @@ export function HostDashboard() {
         </Notice>
       )}
       {query.isPending ? (
-        <Loading />
+        <Loading message="Gathering your host tools…" />
       ) : query.error ? (
         <ErrorPanel error={query.error} retry={() => query.refetch()} />
       ) : query.data?.items.length ? (

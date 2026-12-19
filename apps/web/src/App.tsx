@@ -12,9 +12,11 @@ import {
   ArrowRight,
   Bell,
   Compass,
+  Download,
   Gift,
   MapPin,
   Plus,
+  RefreshCw,
   SlidersHorizontal,
   Ticket,
   UserRound,
@@ -56,11 +58,14 @@ import {
   Wizard,
 } from "./Hosting";
 import { ManagePage } from "./Manage";
+import { ModeSwitch, useAppMode } from "./ModeSwitch";
+import { PullToRefresh } from "./PullToRefresh";
+import { InstallPage } from "./Install";
 
 export function App() {
   const location = useLocation();
   const { session } = useSession();
-  const host = location.pathname.startsWith("/host");
+  const host = useAppMode();
   const landing = location.pathname === "/";
   return (
     <div className="app-shell">
@@ -72,9 +77,6 @@ export function App() {
           <div className="top-actions">
             {session.user ? (
               <>
-                <span className="badge">
-                  {host ? "Host mode" : "Guest mode"}
-                </span>
                 <Link
                   to="/notifications"
                   className="icon-button"
@@ -89,6 +91,7 @@ export function App() {
               </Link>
             )}
           </div>
+          {session.user && <ModeSwitch host={host} />}
         </header>
       )}
       <Routes>
@@ -98,6 +101,7 @@ export function App() {
         <Route path="/signup" element={<AuthPage signup />} />
         <Route path="/recovery/*" element={<RecoveryPage />} />
         <Route path="/about" element={<AboutPage />} />
+        <Route path="/install" element={<InstallPage />} />
         <Route path="/events/:eventId" element={<EventPage />} />
         <Route
           path="/events/:eventId/arrival"
@@ -271,9 +275,9 @@ export function App() {
                 <Ticket />
                 My plans
               </NavLink>
-              <NavLink to="/host">
-                <Plus />
-                Host
+              <NavLink to="/install">
+                <Download />
+                Install
               </NavLink>
               <NavLink to="/profile">
                 <UserRound />
@@ -361,191 +365,210 @@ function Discovery() {
     setParams(next);
   }
   return (
-    <main className="container" tabIndex={-1}>
-      <div className="welcome-greeting">
-        <MapPin size={16} />
-        {city || "Choose your city. Find your people."}
-      </div>
-      <div className="row">
-        <div>
-          <div className="eyebrow">A place to begin</div>
-          <h1>
-            There’s a seat
-            <br />
-            <em>with your name on it.</em>
-          </h1>
+    <PullToRefresh refresh={() => query.refetch()} busy={query.isFetching}>
+      <main className="container discovery-page" tabIndex={-1}>
+        <div className="welcome-greeting">
+          <MapPin size={16} />
+          {city || "Choose your city. Find your people."}
         </div>
-        <button
-          className="icon-button"
-          aria-label="Filter gatherings"
-          onClick={() => setFilter(true)}
-        >
-          <SlidersHorizontal size={21} />
-        </button>
-      </div>
-      <div className="filter-bar">
-        {(["christmas", "new_year", "coffee"] as Theme[]).map((t) => (
+        <div className="row">
+          <div>
+            <div className="eyebrow">A place to begin</div>
+            <h1>
+              There’s a seat
+              <br />
+              <em>with your name on it.</em>
+            </h1>
+          </div>
           <button
-            key={t}
-            className={`chip ${theme === t ? "selected" : ""}`}
-            onClick={() => chooseTheme(t)}
+            className="icon-button"
+            aria-label="Filter gatherings"
+            onClick={() => setFilter(true)}
           >
-            {t === "new_year"
-              ? "New Year"
-              : t === "christmas"
-                ? "Christmas"
-                : "Coffee"}
+            <SlidersHorizontal size={21} />
           </button>
-        ))}
-        <button className="chip" onClick={() => setFilter(true)}>
-          All filters
-        </button>
-      </div>
-      <div className="row section-heading">
-        <h2>{city ? `Around ${city}` : "Find your next gathering"}</h2>
-        {query.data && (
-          <small className="muted">{query.data.total} gatherings</small>
-        )}
-      </div>
-      {query.isPending ? (
-        <Loading />
-      ) : query.error ? (
-        <ErrorPanel error={query.error} retry={() => query.refetch()} />
-      ) : query.data?.items.length ? (
-        <>
-          <div className="event-grid">
-            {query.data.items.map((event) => (
-              <EventCard key={event.id} event={event} />
-            ))}
-          </div>
-          <div className="pagination">
-            <Button
-              variant="quiet"
-              disabled={Number(params.get("page") || 1) <= 1}
-              onClick={() => {
-                const n = new URLSearchParams(params);
-                n.set("page", String(Number(n.get("page") || 1) - 1));
-                setParams(n);
-              }}
+        </div>
+        <div className="filter-bar">
+          {(["christmas", "new_year", "coffee"] as Theme[]).map((t) => (
+            <button
+              key={t}
+              className={`chip ${theme === t ? "selected" : ""}`}
+              onClick={() => chooseTheme(t)}
             >
-              Previous
-            </Button>
-            <small>Page {query.data.page}</small>
-            <Button
-              variant="quiet"
-              disabled={
-                query.data.page * query.data.page_size >= query.data.total
-              }
-              onClick={() => {
-                const n = new URLSearchParams(params);
-                n.set("page", String(Number(n.get("page") || 1) + 1));
-                setParams(n);
-              }}
-            >
-              Next
-            </Button>
-          </div>
-        </>
-      ) : (
-        <Empty title="Nothing nearby yet.">
-          Try another city or date. A new circle might be just around the
-          corner.
-          <p>
-            <Button variant="secondary" onClick={() => setFilter(true)}>
-              Change filters
-            </Button>
-          </p>
-        </Empty>
-      )}
-      <p className="footer-note">
-        Gathering photographs are fictional illustrations. Prices and checkout
-        are simulated during this pilot.
-      </p>
-      {filter && (
-        <Dialog title="Find a gathering" onClose={() => setFilter(false)}>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const n = new URLSearchParams(params);
-              for (const [k, v] of Object.entries({
-                city: draftCity,
-                price: draftPrice,
-                category: draftCategory,
-                gift: draftGift ? "true" : "",
-                date_from: from
-                  ? new Date(`${from}T00:00:00`).toISOString()
-                  : "",
-              })) {
-                v ? n.set(k, v) : n.delete(k);
-              }
-              n.delete("page");
-              setParams(n);
-              setFilter(false);
-            }}
+              {t === "new_year"
+                ? "New Year"
+                : t === "christmas"
+                  ? "Christmas"
+                  : "Coffee"}
+            </button>
+          ))}
+          <button className="chip" onClick={() => setFilter(true)}>
+            All filters
+          </button>
+        </div>
+        <div className="row section-heading">
+          <h2>{city ? `Around ${city}` : "Find your next gathering"}</h2>
+          <button
+            type="button"
+            className="icon-button refresh-button"
+            aria-label="Refresh gatherings"
+            aria-busy={query.isFetching}
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
           >
-            <Field label="City">
-              <input
-                value={draftCity}
-                placeholder="Type a city"
-                onChange={(e) => setDraftCity(e.target.value)}
-              />
-            </Field>
-            <Field label="From date">
-              <input
-                type="date"
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-              />
-            </Field>
-            <Field label="Category">
-              <select
-                value={draftCategory}
-                onChange={(e) => setDraftCategory(e.target.value)}
+            <RefreshCw size={20} />
+          </button>
+        </div>
+        {query.data && (
+          <p className="small muted results-count">
+            {query.data.total}{" "}
+            {query.data.total === 1 ? "gathering" : "gatherings"} · Pull down to
+            refresh, or use the refresh button.
+          </p>
+        )}
+        {query.isFetching && !query.isPending && (
+          <Loading message="Refreshing your circle…" compact />
+        )}
+        {query.isPending ? (
+          <Loading message="Finding a seat for you…" />
+        ) : query.error ? (
+          <ErrorPanel error={query.error} retry={() => query.refetch()} />
+        ) : query.data?.items.length ? (
+          <>
+            <div className="event-grid">
+              {query.data.items.map((event) => (
+                <EventCard key={event.id} event={event} />
+              ))}
+            </div>
+            <div className="pagination">
+              <Button
+                variant="quiet"
+                disabled={Number(params.get("page") || 1) <= 1}
+                onClick={() => {
+                  const n = new URLSearchParams(params);
+                  n.set("page", String(Number(n.get("page") || 1) - 1));
+                  setParams(n);
+                }}
               >
-                <option value="">All gatherings</option>
-                {[
-                  "christmas",
-                  "new_year",
-                  "birthday",
-                  "coffee",
-                  "books",
-                  "games",
-                  "food",
-                  "alumni",
-                  "community",
-                  "celebration",
-                  "custom",
-                ].map((c) => (
-                  <option key={c} value={c}>
-                    {c.replace("_", " ")}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Price">
-              <select
-                value={draftPrice}
-                onChange={(e) => setDraftPrice(e.target.value)}
+                Previous
+              </Button>
+              <small>Page {query.data.page}</small>
+              <Button
+                variant="quiet"
+                disabled={
+                  query.data.page * query.data.page_size >= query.data.total
+                }
+                onClick={() => {
+                  const n = new URLSearchParams(params);
+                  n.set("page", String(Number(n.get("page") || 1) + 1));
+                  setParams(n);
+                }}
               >
-                <option value="">Free or demo paid</option>
-                <option value="free">Free</option>
-                <option value="paid">Demo paid</option>
-              </select>
-            </Field>
-            <label>
-              <input
-                type="checkbox"
-                checked={draftGift}
-                onChange={(e) => setDraftGift(e.target.checked)}
-              />
-              Gift exchange available
-            </label>
-            <Button className="full" style={{ marginTop: 25 }}>
-              Show gatherings
-            </Button>
-          </form>
-        </Dialog>
-      )}
-    </main>
+                Next
+              </Button>
+            </div>
+          </>
+        ) : (
+          <Empty title="Nothing nearby yet.">
+            Try another city or date. A new circle might be just around the
+            corner.
+            <p>
+              <Button variant="secondary" onClick={() => setFilter(true)}>
+                Change filters
+              </Button>
+            </p>
+          </Empty>
+        )}
+        <p className="footer-note">
+          Gathering photographs are fictional illustrations. Prices and checkout
+          are simulated during this pilot.
+        </p>
+        {filter && (
+          <Dialog title="Find a gathering" onClose={() => setFilter(false)}>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const n = new URLSearchParams(params);
+                for (const [k, v] of Object.entries({
+                  city: draftCity,
+                  price: draftPrice,
+                  category: draftCategory,
+                  gift: draftGift ? "true" : "",
+                  date_from: from
+                    ? new Date(`${from}T00:00:00`).toISOString()
+                    : "",
+                })) {
+                  v ? n.set(k, v) : n.delete(k);
+                }
+                n.delete("page");
+                setParams(n);
+                setFilter(false);
+              }}
+            >
+              <Field label="City">
+                <input
+                  value={draftCity}
+                  placeholder="Type a city"
+                  onChange={(e) => setDraftCity(e.target.value)}
+                />
+              </Field>
+              <Field label="From date">
+                <input
+                  type="date"
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                />
+              </Field>
+              <Field label="Category">
+                <select
+                  value={draftCategory}
+                  onChange={(e) => setDraftCategory(e.target.value)}
+                >
+                  <option value="">All gatherings</option>
+                  {[
+                    "christmas",
+                    "new_year",
+                    "birthday",
+                    "coffee",
+                    "books",
+                    "games",
+                    "food",
+                    "alumni",
+                    "community",
+                    "celebration",
+                    "custom",
+                  ].map((c) => (
+                    <option key={c} value={c}>
+                      {c.replace("_", " ")}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Price">
+                <select
+                  value={draftPrice}
+                  onChange={(e) => setDraftPrice(e.target.value)}
+                >
+                  <option value="">Free or demo paid</option>
+                  <option value="free">Free</option>
+                  <option value="paid">Demo paid</option>
+                </select>
+              </Field>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={draftGift}
+                  onChange={(e) => setDraftGift(e.target.checked)}
+                />
+                Gift exchange available
+              </label>
+              <Button className="full" style={{ marginTop: 25 }}>
+                Show gatherings
+              </Button>
+            </form>
+          </Dialog>
+        )}
+      </main>
+    </PullToRefresh>
   );
 }

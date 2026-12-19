@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#103e33" />
+    <title>MerryCircle · You’re offline</title>
+    <style>
+      body {
+        margin: 0;
+        background: #fffbf4;
+        color: #103e33;
+        font:
+          1rem/1.6 system-ui,
+          sans-serif;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+      }
+      main {
+        max-width: 28rem;
+        padding: 32px 24px;
+      }
+      img {
+        width: 72px;
+        height: 72px;
+        border-radius: 20px;
+      }
+      h1 {
+        font:
+          2.2rem/1.15 Georgia,
+          serif;
+      }
+      button {
+        font: inherit;
+        font-weight: 700;
+        background: #103e33;
+        color: white;
+        border: 0;
+        border-radius: 40px;
+        min-height: 48px;
+        padding: 12px 24px;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 3px solid #216dba;
+        outline-offset: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icons/icon-192.png" alt="MerryCircle" />
+      <h1>Your circle will be here.</h1>
+      <p>
+        You’re offline. Reconnect to see current gatherings, bookings and
+        invitations. Private account details are never saved for offline
+        viewing.
+      </p>
+      <button type="button" onclick="location.reload()">Try again</button>
+    </main>
+  </body>
+</html>

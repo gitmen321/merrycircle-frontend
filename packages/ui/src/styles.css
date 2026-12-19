@@ -431,6 +431,9 @@ code {
 .empty h2 {
   font-size: 1.8rem;
 }
+.empty-copy {
+  line-height: 1.65;
+}
 .skeleton {
   border-radius: 14px;
   background: #e7e9df;
@@ -1306,6 +1309,67 @@ th {
 @keyframes pulse {
   to {
     opacity: 0.55;
+  }
+}
+
+.circle-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 200px;
+  padding: 28px 20px;
+  margin: 12px 0;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--event-canvas);
+  color: var(--event-brand);
+}
+.circle-loading > span {
+  font-weight: 700;
+}
+.circle-loading small {
+  color: var(--muted);
+}
+.loading-emblem {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: var(--event-quiet);
+  color: var(--event-action);
+}
+.loading-emblem svg {
+  width: 38px;
+  height: 38px;
+  animation: circle-turn 1.8s ease-in-out 3;
+}
+.circle-loading.compact {
+  flex-direction: row;
+  min-height: 64px;
+  padding: 12px;
+  font-size: 0.875rem;
+}
+.circle-loading.compact .loading-emblem {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+.circle-loading.compact svg {
+  width: 23px;
+  height: 23px;
+}
+.button-loader {
+  width: 20px;
+  height: 20px;
+  animation: circle-turn 1.8s ease-in-out 3;
+}
+@keyframes circle-turn {
+  to {
+    transform: rotate(180deg);
   }
 }
 

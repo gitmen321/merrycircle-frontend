@@ -27,6 +27,7 @@ import {
 } from "../../../packages/ui/src";
 import { useAction } from "../../shared/session";
 import { useEvent } from "./Events";
+import { localTime } from "./Hosting";
 
 type Guest = {
   id: string;
@@ -63,6 +64,7 @@ export function ManagePage() {
     [reason, setReason] = useState(""),
     [expires, setExpires] = useState(""),
     [newInvite, setNewInvite] = useState("");
+  const [expiryError, setExpiryError] = useState("");
   const guests = useQuery({
     queryKey: ["guests", eventId, search, page],
     queryFn: () =>
@@ -117,6 +119,12 @@ export function ManagePage() {
       </main>
     );
   const event = eventQuery.data!;
+  const serverNow = () =>
+    new Date(event.server_time).getTime() +
+    Math.max(0, Date.now() - eventQuery.dataUpdatedAt);
+  const bookingClosed =
+    !!event.booking_deadline &&
+    new Date(event.booking_deadline).getTime() <= serverNow();
   if (!event.can_manage)
     return (
       <main className="container narrow">
@@ -280,11 +288,45 @@ export function ManagePage() {
               For invite-only access, give each person their own single-use
               link. Redemption does not reserve a seat.
             </p>
+            <p className="small invitation-deadline">
+              <strong>Booking closes:</strong>{" "}
+              {date(event.booking_deadline, event.timezone)} ({event.timezone}).
+              Invitation expiry must be in the future and no later than this
+              time.
+            </p>
+            {bookingClosed && (
+              <Notice tone="warning">
+                Booking has closed. Edit the gathering’s booking deadline before
+                creating another invitation.
+              </Notice>
+            )}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                const chosen = expires ? new Date(expires) : null;
+                if (
+                  chosen &&
+                  (!Number.isFinite(chosen.getTime()) ||
+                    chosen.getTime() <= serverNow())
+                ) {
+                  setExpiryError(
+                    "Choose an invitation expiry in the future, or leave it empty for the default.",
+                  );
+                  return;
+                }
+                if (
+                  chosen &&
+                  event.booking_deadline &&
+                  chosen.getTime() > new Date(event.booking_deadline).getTime()
+                ) {
+                  setExpiryError(
+                    `Invitation expiry must be no later than booking closes: ${date(event.booking_deadline, event.timezone)} (${event.timezone}).`,
+                  );
+                  return;
+                }
+                setExpiryError("");
                 make.mutate({
-                  expires_at: expires ? new Date(expires).toISOString() : null,
+                  expires_at: chosen ? chosen.toISOString() : null,
                 });
               }}
             >
@@ -295,12 +337,25 @@ export function ManagePage() {
                 <input
                   type="datetime-local"
                   value={expires}
-                  onChange={(e) => setExpires(e.target.value)}
+                  max={
+                    event.booking_deadline
+                      ? localTime(
+                          event.booking_deadline,
+                          Intl.DateTimeFormat().resolvedOptions().timeZone,
+                        )
+                      : undefined
+                  }
+                  onChange={(e) => {
+                    setExpires(e.target.value);
+                    setExpiryError("");
+                    make.reset();
+                  }}
                 />
               </Field>
-              <Button pending={make.isPending}>
+              <Button pending={make.isPending} disabled={bookingClosed}>
                 Create single-use invitation
               </Button>
+              {expiryError && <Notice tone="error">{expiryError}</Notice>}
               {make.error && <ErrorPanel error={make.error} />}
             </form>
             {newInvite && (
@@ -326,7 +381,7 @@ export function ManagePage() {
               </Notice>
             )}
             {invitations.isPending ? (
-              <Loading />
+              <Loading message="Getting your invitations ready…" />
             ) : invitations.error ? (
               <ErrorPanel error={invitations.error} />
             ) : (

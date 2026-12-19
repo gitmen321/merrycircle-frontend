@@ -63,7 +63,7 @@ export function Protected({
   if (pending)
     return (
       <div className="container narrow">
-        <Loading />
+        <Loading message="Checking your sign-in…" />
       </div>
     );
   if (error)

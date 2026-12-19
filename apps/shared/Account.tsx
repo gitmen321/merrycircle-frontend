@@ -6,6 +6,7 @@ import {
   Bell,
   Building2,
   ChevronRight,
+  Download,
   LogOut,
   ShieldCheck,
   UserRound,
@@ -325,6 +326,10 @@ export function ProfilePage() {
           Inbox
         </Link>
         <Link to="/recovery">Password recovery</Link>
+        <Link to="/install">
+          <Download size={20} />
+          Install MerryCircle
+        </Link>
         <Link to="/about">About MerryCircle</Link>
       </div>
       <Button

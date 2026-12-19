@@ -130,7 +130,14 @@ export function Button({
       className={`button ${variant} ${props.className || ""}`}
       aria-busy={pending}
     >
-      {pending ? "One moment…" : children}
+      {pending ? (
+        <>
+          <Mark className="button-loader" />
+          <span>One moment…</span>
+        </>
+      ) : (
+        children
+      )}
     </button>
   );
 }
@@ -188,18 +195,30 @@ export function Empty({
     <div className="empty">
       <Sparkles size={28} />
       <h2>{title}</h2>
-      <p>{children}</p>
+      <div className="empty-copy">{children}</div>
       {action}
     </div>
   );
 }
-export function Loading() {
+export function Loading({
+  message = "Getting your circle ready…",
+  compact = false,
+}: {
+  message?: string;
+  compact?: boolean;
+}) {
   return (
-    <div className="loading" role="status" aria-label="Loading">
-      <div className="skeleton wide" />
-      <div className="skeleton tall" />
-      <div className="skeleton wide" />
-      <span className="sr-only">Loading…</span>
+    <div
+      className={`loading circle-loading${compact ? " compact" : ""}`}
+      role="status"
+      aria-live="polite"
+      aria-label="Loading"
+    >
+      <div className="loading-emblem">
+        <Mark />
+      </div>
+      <span>{message}</span>
+      {!compact && <small>A little hello is on its way.</small>}
     </div>
   );
 }
@@ -296,13 +315,17 @@ export function Dialog({
 }
 export function EventPhoto({
   event,
+  loading = "eager",
 }: {
   event: Pick<Event, "cover_asset_id" | "focal_x" | "focal_y" | "title">;
+  loading?: "lazy" | "eager";
 }) {
   const index = Number(event.cover_asset_id.replace("photo", ""));
   return (
     <img
       className="event-photo"
+      loading={loading}
+      decoding="async"
       src={photos[index] || photos[0]}
       style={{
         objectPosition: `${event.focal_x * 100}% ${event.focal_y * 100}%`,
@@ -319,7 +342,7 @@ export function EventCard({ event, to }: { event: Event; to?: string }) {
     <ThemeScope theme={event.theme} className="event-card">
       <Link to={to || `/events/${event.id}`}>
         <div className="card-photo">
-          <EventPhoto event={event} />
+          <EventPhoto event={event} loading="lazy" />
           <span className="date-stamp">
             {event.starts_at
               ? new Intl.DateTimeFormat("en-IN", {

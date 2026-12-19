@@ -5,6 +5,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SessionProvider } from "../../shared/session";
 import { App } from "./App";
 import "../../../packages/ui/src/styles.css";
+import "./mobile.css";
+import { registerPwa } from "./pwa";
+registerPwa();
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 20_000 } },
 });
