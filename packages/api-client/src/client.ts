@@ -19,6 +19,7 @@ export class ApiError extends Error {
     public supportId: string,
     public status: number,
     public fields: { field: string; message: string }[] = [],
+    public debug = false,
   ) {
     super(message);
   }
@@ -80,6 +81,7 @@ export async function api<T>(
       error?.request_id || response.headers.get("X-Request-ID") || "",
       response.status,
       error?.details?.fields || [],
+      error?.debug === true,
     );
   }
   if (body?.csrf_token) csrf = body.csrf_token;

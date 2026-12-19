@@ -51,12 +51,32 @@ describe("responsive shared primitives", () => {
     render(
       <MemoryRouter>
         <ErrorPanel
-          error={{ message: "Hold expired", supportId: "support-test" }}
+          error={{
+            message: "Hold expired",
+            supportId: "support-test",
+            debug: true,
+          }}
         />
       </MemoryRouter>,
     );
     expect(screen.getByRole("alert")).toHaveTextContent("Hold expired");
     expect(screen.getByRole("alert")).toHaveTextContent("support-test");
+  });
+  it("hides debug support details in production responses", () => {
+    render(
+      <ErrorPanel
+        error={{
+          message: "Please try again.",
+          supportId: "private-debug-id",
+          debug: false,
+        }}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Please try again.");
+    expect(screen.queryByText("private-debug-id")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Copy" }),
+    ).not.toBeInTheDocument();
   });
   it("formats integer paise including rupees", () => {
     expect(money(10000)).toContain("100");

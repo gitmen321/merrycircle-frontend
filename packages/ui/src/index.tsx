@@ -213,6 +213,7 @@ export function ErrorPanel({
   const e = error as {
     message?: string;
     supportId?: string;
+    debug?: boolean;
     fields?: { field: string; message: string }[];
   };
   return (
@@ -223,7 +224,7 @@ export function ErrorPanel({
           {f.field}: {f.message}
         </p>
       ))}
-      {e?.supportId && (
+      {e?.debug && e?.supportId && (
         <small>
           Support ID: <code>{e.supportId}</code>{" "}
           <button
