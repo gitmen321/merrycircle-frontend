@@ -1,0 +1,60 @@
+# MerryCircle frontend
+
+Two mobile-first React applications with shared TypeScript UI and generated API types. Custom Python backend lives in the separate [merrycircle-server](https://github.com/gitmen321/merrycircle-server) repository.
+
+```text
+apps/web       Guest and organizer application
+apps/admin     Separate administration application
+apps/shared    Session/account primitives
+packages/ui    Tokens, accessible primitives, licensed fonts, illustrations
+packages/api-client  Authoritative OpenAPI snapshot and generated types
+tests          Unit and real-browser tests
+docs           All 193 stable design-frame mappings
+```
+
+## Start locally
+
+Use Node 24 LTS (also verified here with Node 25.2) and npm. Keep `frontend/` beside `server/` for the supplied integration scripts.
+
+```powershell
+npm ci
+npm run dev
+```
+
+Open http://127.0.0.1:5173. In another terminal:
+
+```powershell
+npm run dev:admin
+```
+
+Admin: http://127.0.0.1:5174/admin/. Both Vite servers proxy `/api` to the custom FastAPI server on 8000. Each app has its own Vite dependency cache. No frontend Supabase credentials or API keys are required.
+
+Use the generated synthetic accounts from the server's gitignored `.local/demo-pilot.json` for local demos. There are no default credentials or developer-email admin accounts in the interface. Email and host review are not real identity verification; all payments are explicitly simulated.
+
+## Checks and contract sync
+
+```powershell
+npm run typecheck
+npm test
+npm run build
+npm run generate:api
+npm run frames
+npm run test:e2e
+```
+
+API generation uses `packages/api-client/openapi.json`, exported by the backend. From sibling checkouts, update it first:
+
+```powershell
+Copy-Item ..\server\openapi.json packages\api-client\openapi.json
+npm run generate:api
+```
+
+Browser tests use installed Google Chrome, one worker, the local API, and the server's development seed file. They never message people. Auth traces are disabled; screenshots and test artifacts are gitignored. Run them after backend cloud tests to avoid competing for the small free database.
+
+## Design and assets
+
+[FRAME_MAP.md](docs/FRAME_MAP.md) maps every indexed design ID to route, role, component, API, loading/error behavior and scenario test. Repeated themes are parameterized. Fixed example identities/counters/navigation shortcuts are not application logic.
+
+DM Sans and Fraunces are bundled with the supplied SIL Open Font Licenses. Illustrations come from the owner-supplied MerryCircle design package and depict fictional gatherings, not actual attendees. See `public/licenses/` and [asset records](docs/ASSETS.md).
+
+Production builds are separate in `dist/web` and `dist/admin`. Future hosting must serve `/`, `/admin/`, and `/api` under one HTTPS origin with correct SPA fallbacks. Publishing is a separate explicit decision; this repository has not been deployed.
