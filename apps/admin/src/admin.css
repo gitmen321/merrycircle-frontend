@@ -1,0 +1,191 @@
+/* Loaded only by the administration app; guest/host styling is unchanged. */
+.admin-layout {
+  max-width: 1680px;
+  min-height: 100dvh;
+}
+.admin-layout .admin-main {
+  min-width: 0;
+}
+.admin-layout h1 {
+  font-size: clamp(2.25rem, 4vw, 3.75rem);
+  line-height: 1.12;
+}
+.admin-layout .field {
+  min-width: 0;
+}
+.admin-layout .container {
+  width: 100%;
+}
+.admin-layout .admin-main .topbar {
+  gap: 12px;
+}
+.admin-layout .admin-main .topbar small {
+  overflow-wrap: anywhere;
+}
+.admin-layout .admin-mobile-list {
+  min-width: 0;
+}
+.admin-layout .admin-record {
+  min-width: 0;
+}
+.admin-layout .admin-desktop-table table {
+  min-width: 640px;
+}
+.admin-layout .admin-desktop-table th {
+  white-space: normal;
+  vertical-align: top;
+}
+.admin-layout .admin-desktop-table td {
+  vertical-align: top;
+}
+.admin-layout .admin-desktop-table td:first-child {
+  font-weight: 700;
+  min-width: 140px;
+}
+.admin-layout .admin-desktop-table a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.admin-layout .table-wrap {
+  max-width: 100%;
+}
+.admin-layout .table-wrap:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 3px;
+}
+.admin-layout .admin-inspection .data-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 16px;
+}
+.admin-layout .admin-inspection .data-row dd {
+  max-width: none;
+  text-align: left;
+  margin: 0;
+}
+.admin-layout .admin-inspection .data-row dt {
+  max-width: none;
+}
+.admin-layout .pagination {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.admin-layout .admin-results-status {
+  min-height: 1.5em;
+  margin: 4px 0 12px;
+}
+.admin-layout .admin-session-error {
+  padding: 0 24px;
+}
+.admin-layout.admin-auth-layout {
+  display: block;
+}
+.admin-auth-layout .admin-main {
+  width: 100%;
+  padding: 0;
+}
+.admin-auth-layout .admin-main .topbar {
+  justify-content: space-between;
+}
+.admin-auth-layout .admin-main .topbar .brand {
+  display: inline-flex;
+}
+.admin-auth-layout .admin-main > .container.narrow {
+  max-width: 640px;
+  margin-inline: auto;
+  padding: 24px clamp(16px, 4vw, 32px) 48px;
+}
+.admin-auth-layout .auth-intro {
+  max-width: none;
+  margin: 12px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: clamp(20px, 4vw, 40px);
+  background: #fffefb;
+}
+.admin-auth-layout .auth-intro h1 {
+  font-size: clamp(2.25rem, 4vw, 3.25rem);
+}
+.admin-auth-layout .auth-intro form {
+  width: 100%;
+}
+.admin-auth-layout .auth-intro input {
+  width: 100%;
+  min-width: 0;
+}
+.admin-auth-layout .auth-intro .auth-mark {
+  margin-bottom: 20px;
+}
+@media (min-width: 1024px) {
+  .admin-layout {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+  .admin-layout .admin-sidebar {
+    display: block;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .admin-layout .admin-main {
+    padding-inline: clamp(16px, 2vw, 32px);
+  }
+  .admin-layout .admin-main .container {
+    padding-inline: 16px;
+  }
+  .admin-layout .admin-desktop-table {
+    display: block;
+  }
+  .admin-layout .admin-mobile-list,
+  .admin-layout .admin-main .bottom-nav {
+    display: none;
+  }
+  .admin-layout.admin-auth-layout {
+    display: block;
+  }
+  .admin-auth-layout .admin-main {
+    padding: 0;
+  }
+}
+@media (max-width: 1023px) {
+  .admin-layout {
+    display: block;
+  }
+  .admin-layout .admin-sidebar,
+  .admin-layout .admin-desktop-table {
+    display: none;
+  }
+  .admin-layout .admin-mobile-list {
+    display: block;
+  }
+  .admin-layout .admin-main {
+    padding: 0;
+  }
+  .admin-layout .admin-main .topbar {
+    justify-content: space-between;
+  }
+  .admin-layout .admin-main .topbar .brand {
+    display: inline-flex;
+  }
+  .admin-layout .admin-main .bottom-nav {
+    display: flex;
+  }
+  .admin-layout .admin-main .container {
+    padding-bottom: calc(110px + env(safe-area-inset-bottom));
+  }
+  .admin-auth-layout .admin-main > .container.narrow {
+    padding-bottom: 48px;
+  }
+}
+@media (max-width: 600px) {
+  .admin-layout .split-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-layout .admin-inspection .data-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}

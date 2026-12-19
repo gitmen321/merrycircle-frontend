@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SessionProvider } from "../../shared/session";
 import { AdminApp } from "./App";
 import "../../../packages/ui/src/styles.css";
+import "./admin.css";
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 15_000 } },
 });

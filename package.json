@@ -9,10 +9,12 @@
     "dev:admin": "vite --config vite.admin.config.ts --bypass-lock",
     "build": "vite build --config vite.config.ts && vite build --config vite.admin.config.ts",
     "build:hosting": "npm run build && node scripts/package-hosting.mjs",
+    "build:admin": "vite build --config vite.admin.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "generate:api": "openapi-typescript packages/api-client/openapi.json -o packages/api-client/src/schema.d.ts && prettier --write packages/api-client/src/schema.d.ts",
     "test:e2e": "playwright test",
+    "test:admin": "playwright test --config playwright.admin.config.ts",
     "frames": "node scripts/frame-map.mjs"
   },
   "devDependencies": {
