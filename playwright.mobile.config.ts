@@ -14,7 +14,7 @@ export default defineConfig({
     trace: "off",
   },
   projects: [
-    { name: "mobile", testMatch: "mobile.spec.ts" },
+    { name: "mobile", testMatch: /(?:mobile|covers)\.spec\.ts/ },
     {
       name: "pwa",
       testMatch: "pwa.spec.ts",

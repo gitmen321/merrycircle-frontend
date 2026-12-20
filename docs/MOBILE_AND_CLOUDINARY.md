@@ -1,5 +1,13 @@
 # MerryCircle mobile update and backend handoff
 
+**Cloudinary update:** the integration below has now been implemented. Curated
+covers use cloud `dsupae09p`, version `1797764868`, public IDs `photo0`–`photo3`.
+The user wizard supports device upload, 3:2 preview, progress, cancellation and
+retry. See `server/docs/hosting/CLOUDINARY.md` in the backend repository for the
+current implementation, migration verification and Render environment setup.
+The original proposal below remains as design context; its statements that
+upload endpoints/credentials are not configured are superseded by this update.
+
 ## What is ready
 
 The user app has phone-first gutters, a less crowded header, a Guest/Host switch,

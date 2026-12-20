@@ -1,5 +1,5 @@
 /* Cache only public static resources. Never cache API, admin or account pages. */
-const STATIC_CACHE = "merrycircle-public-v1";
+const STATIC_CACHE = "merrycircle-public-v2";
 const PUBLIC_FILES = [
   "/offline.html",
   "/manifest.webmanifest",

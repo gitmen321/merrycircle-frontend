@@ -480,8 +480,8 @@ function Discovery() {
           </Empty>
         )}
         <p className="footer-note">
-          Gathering photographs are fictional illustrations. Prices and checkout
-          are simulated during this pilot.
+          Curated covers are fictional illustrations; hosts may upload their own
+          photos. Prices and checkout are simulated during this pilot.
         </p>
         {filter && (
           <Dialog title="Find a gathering" onClose={() => setFilter(false)}>

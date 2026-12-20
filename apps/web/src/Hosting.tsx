@@ -31,6 +31,7 @@ import {
 } from "../../../packages/ui/src";
 import { useAction, useSession } from "../../shared/session";
 import { useEvent } from "./Events";
+import { CoverPicker, type UploadedCover } from "./CoverPicker";
 
 type Member = {
   id: string;
@@ -602,6 +603,20 @@ export function Wizard() {
     [version, setVersion] = useState(1),
     [problem, setProblem] = useState(""),
     [dirty, setDirty] = useState(false);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const [uploadedCover, setUploadedCover] = useState<UploadedCover>();
+  const availableCover =
+    uploadedCover ||
+    (query.data?.cover_url && !/^photo[0-3]$/.test(query.data.cover_asset_id)
+      ? {
+          asset_id: query.data.cover_asset_id,
+          cover_url: query.data.cover_url,
+        }
+      : undefined);
+  const selectedCover =
+    availableCover?.asset_id === form.cover_asset_id
+      ? availableCover
+      : undefined;
   useEffect(() => {
     if (query.data && !dirty && query.data.version >= version) {
       setForm(fromEvent(query.data));
@@ -609,13 +624,13 @@ export function Wizard() {
     }
   }, [query.data, dirty, version]);
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !coverBusy) return;
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault();
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [dirty, coverBusy]);
   const save = useAction<Event>(
     eventId ? `/events/${eventId}` : "/events",
     eventId ? "PATCH" : "POST",
@@ -791,26 +806,18 @@ export function Wizard() {
               </select>
             </Field>
             <h2 className="section-heading">Choose a cover</h2>
-            <div className="cover-grid">
-              {photos.map((src, i) => (
-                <button
-                  key={src}
-                  className={
-                    form.cover_asset_id === `photo${i}` ? "selected" : ""
-                  }
-                  aria-label={`Choose curated cover ${i + 1}`}
-                  aria-pressed={form.cover_asset_id === `photo${i}`}
-                  onClick={() =>
-                    set(
-                      "cover_asset_id",
-                      `photo${i}` as EventDraft["cover_asset_id"],
-                    )
-                  }
-                >
-                  <img src={src} alt="" />
-                </button>
-              ))}
-            </div>
+            <CoverPicker
+              eventId={eventId}
+              selected={form.cover_asset_id || "photo0"}
+              uploaded={availableCover}
+              focalX={form.focal_x ?? 0.5}
+              focalY={form.focal_y ?? 0.5}
+              onBusy={setCoverBusy}
+              onSelect={(id, cover) => {
+                if (cover) setUploadedCover(cover);
+                set("cover_asset_id", id);
+              }}
+            />
             <Field label="Cover focal point · horizontal">
               <input
                 type="range"
@@ -1072,6 +1079,7 @@ export function Wizard() {
               <img
                 className="event-photo"
                 src={
+                  selectedCover?.cover_url ||
                   photos[
                     Number(
                       (form.cover_asset_id || "photo0").replace("photo", ""),
@@ -1081,7 +1089,11 @@ export function Wizard() {
                 style={{
                   objectPosition: `${(form.focal_x || 0) * 100}% ${(form.focal_y || 0) * 100}%`,
                 }}
-                alt="Fictional gathering cover"
+                alt={
+                  selectedCover
+                    ? "Your uploaded gathering cover"
+                    : "Fictional gathering cover"
+                }
               />
             </div>
             <h2>{form.title || "Your gathering title"}</h2>
@@ -1135,7 +1147,7 @@ export function Wizard() {
           {step > 0 && (
             <Button
               variant="quiet"
-              disabled={save.isPending}
+              disabled={save.isPending || coverBusy}
               onClick={() => void persist(step - 1)}
             >
               Back
@@ -1144,6 +1156,7 @@ export function Wizard() {
           {step < 7 ? (
             <Button
               pending={save.isPending}
+              disabled={coverBusy}
               onClick={() => void persist(step + 1)}
             >
               Continue <ArrowRight size={17} />
@@ -1152,7 +1165,8 @@ export function Wizard() {
             <Button
               pending={publish.isPending || save.isPending}
               disabled={
-                form.visibility === "PUBLIC" && !query.data?.demo_verified
+                coverBusy ||
+                (form.visibility === "PUBLIC" && !query.data?.demo_verified)
               }
               onClick={async () => {
                 try {
@@ -1170,7 +1184,7 @@ export function Wizard() {
           )}
           <Button
             variant="quiet"
-            disabled={save.isPending}
+            disabled={save.isPending || coverBusy}
             onClick={() => void persist("exit")}
           >
             Save draft and exit

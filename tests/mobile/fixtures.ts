@@ -1,4 +1,5 @@
 import type { Page, Route } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 export function gathering() {
   const now = Date.now();
@@ -13,6 +14,11 @@ export function gathering() {
     category: "coffee",
     theme: "coffee",
     cover_asset_id: "photo2",
+    cover_url:
+      "https://res.cloudinary.com/dsupae09p/image/upload/v1797764868/photo2.jpg" as
+        string | null,
+    cover_srcset: null as string | null,
+    cover_is_illustration: true,
     focal_x: 0.5,
     focal_y: 0.5,
     city: "Kochi",
@@ -68,6 +74,12 @@ export async function mockMobile(
   } = {},
 ) {
   const event = gathering();
+  await page.route("https://res.cloudinary.com/**", (route) =>
+    route.fulfill({
+      contentType: "image/jpeg",
+      body: readFileSync("packages/ui/assets/images/photo0.jpg"),
+    }),
+  );
   if (options.closed)
     event.booking_deadline = new Date(Date.now() - 86400000).toISOString();
   const state = {
@@ -124,7 +136,18 @@ export async function mockMobile(
           )
         : json(route, { items: [event], page: 1, page_size: 20, total: 1 });
     }
-    if (path === `/events/${event.id}`) return json(route, event);
+    if (path === `/events/${event.id}`) {
+      if (request.method() === "PATCH") {
+        Object.assign(event, request.postDataJSON());
+        event.version++;
+        if (!event.cover_asset_id.startsWith("photo")) {
+          event.cover_url =
+            "https://res.cloudinary.com/dsupae09p/image/upload/v1/synthetic-upload.jpg";
+          event.cover_is_illustration = false;
+        }
+      }
+      return json(route, event);
+    }
     if (path === "/host/events")
       return json(route, { items: [event], total: 1, page: 1, page_size: 20 });
     if (path === "/me/organizer-profile")

@@ -18,9 +18,9 @@ import {
 import type { Event, Theme } from "../../api-client/src/client";
 import tokens from "./tokens.json";
 
-export const photos = [0, 1, 2, 3].map(
-  (i) => new URL(`../assets/images/photo${i}.jpg`, import.meta.url).href,
-);
+export const curatedPhoto = (index: number, width = 800) =>
+  `https://res.cloudinary.com/dsupae09p/image/upload/f_auto,q_auto,w_${width},c_limit/v1797764868/photo${index}.jpg`;
+export const photos = [0, 1, 2, 3].map((index) => curatedPhoto(index));
 export const themeNames: Record<Theme, string> = {
   christmas: "Christmas",
   new_year: "New Year",
@@ -317,22 +317,44 @@ export function EventPhoto({
   event,
   loading = "eager",
 }: {
-  event: Pick<Event, "cover_asset_id" | "focal_x" | "focal_y" | "title">;
+  event: Pick<
+    Event,
+    | "cover_asset_id"
+    | "focal_x"
+    | "focal_y"
+    | "title"
+    | "cover_url"
+    | "cover_srcset"
+  >;
   loading?: "lazy" | "eager";
 }) {
-  const index = Number(event.cover_asset_id.replace("photo", ""));
+  const index = /^photo[0-3]$/.test(event.cover_asset_id)
+    ? Number(event.cover_asset_id.slice(-1))
+    : -1;
   return (
     <img
       className="event-photo"
       loading={loading}
       decoding="async"
-      src={photos[index] || photos[0]}
+      src={event.cover_url || photos[index]}
+      srcSet={
+        event.cover_srcset ||
+        (index >= 0
+          ? [480, 800, 1200]
+              .map((width) => `${curatedPhoto(index, width)} ${width}w`)
+              .join(", ")
+          : undefined)
+      }
+      sizes="(min-width: 900px) 33vw, (min-width: 600px) 50vw, 100vw"
       style={{
         objectPosition: `${event.focal_x * 100}% ${event.focal_y * 100}%`,
       }}
       alt=""
       onError={(e) => {
         e.currentTarget.style.display = "none";
+      }}
+      onLoad={(e) => {
+        e.currentTarget.style.display = "";
       }}
     />
   );

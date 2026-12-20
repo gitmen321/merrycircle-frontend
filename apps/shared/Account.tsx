@@ -88,7 +88,7 @@ export function AuthPage({
     );
   if (session.user && (!admin || session.user.is_admin))
     return (
-      <div className="container narrow">
+      <main className="container narrow" tabIndex={-1}>
         <Notice>You're signed in as {session.user.display_name}.</Notice>
         <Link
           className="button primary"
@@ -96,7 +96,7 @@ export function AuthPage({
         >
           Continue <ArrowRight size={16} />
         </Link>
-      </div>
+      </main>
     );
   return (
     <main className="container narrow" tabIndex={-1}>
