@@ -33,6 +33,7 @@ export const useEvent = (id?: string) =>
     queryKey: ["event", id],
     queryFn: () => api<Event>(`/events/${id}`),
     enabled: !!id,
+    refetchOnWindowFocus: "always",
   });
 export function EventPage({
   arrival = false,

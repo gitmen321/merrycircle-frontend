@@ -47,16 +47,24 @@ export type Organization = {
   my_role: Member["role"];
   members: Member[];
 };
+function useOrganizerStatus() {
+  return useQuery({
+    queryKey: ["organizer"],
+    queryFn: () => api<Organizer | null>("/me/organizer-profile"),
+    refetchOnWindowFocus: "always",
+    refetchOnMount: "always",
+    refetchInterval: (query) =>
+      query.state.data?.review_status === "PENDING" ? 15_000 : false,
+  });
+}
 export function HostDashboard() {
   const { session } = useSession();
   const query = useQuery({
     queryKey: ["host-events"],
     queryFn: () => api<Page<Event>>("/host/events"),
+    refetchOnWindowFocus: "always",
   });
-  const organizer = useQuery({
-    queryKey: ["organizer"],
-    queryFn: () => api<Organizer | null>("/me/organizer-profile"),
-  });
+  const organizer = useOrganizerStatus();
   return (
     <main className="container" tabIndex={-1}>
       <div className="eyebrow">Host mode</div>
@@ -94,6 +102,13 @@ export function HostDashboard() {
             <h2>Your gatherings</h2>
             <small>{query.data.total} created</small>
           </div>
+          {query.data.items.some((event) => event.status === "DRAFT") && (
+            <Notice>
+              Drafts stay private until you publish them. Open a draft, complete
+              the steps, then choose Publish gathering on the final review
+              screen. Host Demo verification is separate from saving a draft.
+            </Notice>
+          )}
           <div className="event-grid">
             {query.data.items.map((e) => (
               <EventCard
@@ -224,10 +239,7 @@ export function HostSetup() {
 }
 
 export function HostReview() {
-  const query = useQuery({
-    queryKey: ["organizer"],
-    queryFn: () => api<Organizer | null>("/me/organizer-profile"),
-  });
+  const query = useOrganizerStatus();
   const submit = useAction("/me/organizer-reviews", "POST", () => {
     void query.refetch();
   });
@@ -239,6 +251,13 @@ export function HostReview() {
         This is a simulated organizer review. No government ID is needed or
         collected.
       </p>
+      <Button
+        variant="quiet"
+        disabled={query.isFetching}
+        onClick={() => void query.refetch()}
+      >
+        Refresh review status
+      </Button>
       {query.isPending ? (
         <Loading />
       ) : query.error ? (
@@ -249,7 +268,11 @@ export function HostReview() {
         </Link>
       ) : (
         <>
-          <Badge>{query.data.review_status}</Badge>
+          <Badge>
+            {query.data.review_status === "VERIFIED"
+              ? "Host approved · Demo verification"
+              : query.data.review_status}
+          </Badge>
           <h2 style={{ marginTop: 25 }}>{query.data.city}</h2>
           <p>{query.data.description}</p>
           {query.data.review_reason && (

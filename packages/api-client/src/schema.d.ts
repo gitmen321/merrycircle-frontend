@@ -1342,6 +1342,11 @@ export interface components {
     };
     /** GiftStatusView */
     GiftStatusView: {
+      /**
+       * Confirmed Seat
+       * @default false
+       */
+      confirmed_seat: boolean;
       /** Enabled */
       enabled: boolean;
       /** Drawn At */

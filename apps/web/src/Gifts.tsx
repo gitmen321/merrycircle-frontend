@@ -20,6 +20,7 @@ import { useAction } from "../../shared/session";
 import { useEvent } from "./Events";
 
 type GiftStatus = {
+  confirmed_seat: boolean;
   enabled: boolean;
   drawn_at: string | null;
   eligible_count: number;
@@ -251,7 +252,14 @@ export function GiftsPage() {
               Gift budget up to {money(event.gift_budget_paise)}, separate from
               your ticket.
             </p>
-            {open && (!status.enrolled || editing) ? (
+            {!status.confirmed_seat && !status.enrolled && (
+              <Notice>
+                Confirm your event booking first, then join the optional gift
+                exchange and add your interests. A held ticket is not a
+                confirmed seat.
+              </Notice>
+            )}
+            {open && status.confirmed_seat && (!status.enrolled || editing) ? (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -292,7 +300,7 @@ export function GiftsPage() {
                   budget. The app cannot verify purchase prices.
                 </p>
                 <Button className="full" pending={enroll.isPending}>
-                  Count me in
+                  {editing ? "Save my interests" : "Join the gift exchange"}
                 </Button>
               </form>
             ) : status.enrolled ? (
@@ -318,7 +326,8 @@ export function GiftsPage() {
                 )}
               </>
             ) : (
-              !status.withdrawn && (
+              !status.withdrawn &&
+              !open && (
                 <Notice>
                   Enrollment is closed. You can still attend with a confirmed
                   booking.

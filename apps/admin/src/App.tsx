@@ -349,6 +349,22 @@ function Directory() {
     <main className="container" tabIndex={-1}>
       <div className="eyebrow">Platform directory</div>
       <h1>{directoryTitles[directory]}</h1>
+      {directory === "events" && (
+        <Notice>
+          Drafts are saved gatherings, not pending approval requests. Hosts
+          publish eligible drafts from the final wizard step. Use Status → DRAFT
+          to inspect them.
+        </Notice>
+      )}
+      {directory === "reviews" && (
+        <Notice>
+          This queue reviews host profiles for Demo verification. It does not
+          approve individual gatherings.{" "}
+          <Link className="inline-link" to="/events?status=DRAFT">
+            View draft gatherings
+          </Link>
+        </Notice>
+      )}
       <div className="split-fields">
         <Field label="Search">
           <input
@@ -583,6 +599,8 @@ function RecordInspection({
   if (query.error)
     return (
       <main className="container">
+        <Back to={returnTo} label="Back to events or directory" />
+        <h1>{directoryTitles[directory]} inspection</h1>
         <ErrorPanel error={query.error} retry={() => query.refetch()} />
       </main>
     );

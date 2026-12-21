@@ -370,16 +370,23 @@ export function BookingPage() {
                   <strong>
                     {event.drawn_at
                       ? "My gift exchange"
-                      : "An optional little surprise"}
+                      : "Join gift exchange and add interests"}
                   </strong>
                   <p>
                     {event.drawn_at
                       ? "View your exchange privately"
-                      : `Gift budget up to ${money(event.gift_budget_paise)}`}
+                      : `Optional · up to ${money(event.gift_budget_paise)} · choose your interests before ${date(event.gift_opt_in_deadline, event.timezone)}`}
                   </p>
                 </span>
                 <ArrowRight size={19} />
               </Link>
+            )}
+            {!event.gift_enabled && (
+              <Notice>
+                This host has not enabled a gift exchange. Interests are
+                collected only for an optional event gift exchange, not as a
+                public profile.
+              </Notice>
             )}
             {!booking.checked_in && (
               <Button

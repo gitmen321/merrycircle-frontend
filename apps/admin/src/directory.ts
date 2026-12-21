@@ -7,62 +7,19 @@ export type AdminRecord = {
   [key: string]: unknown;
 };
 
-/** These two existing APIs expose names in list results, but search only references. */
+/** Name and reference search are server-filtered and paginated. */
 export async function loadDirectory(
   directory: string,
   params: URLSearchParams,
   signal: AbortSignal,
 ): Promise<Page<AdminRecord>> {
-  const search = (params.get("search") || "").trim().toLocaleLowerCase();
-  if (!search || !["organizers", "reviews"].includes(directory)) {
-    return api<Page<AdminRecord>>(
-      `/admin/${directory}?${params}`,
-      "GET",
-      undefined,
-      undefined,
-      signal,
-    );
-  }
-  const filters = new URLSearchParams(params);
-  filters.delete("search");
-  filters.set("page_size", "100");
-  const records = new Map<string, AdminRecord>();
-  let page = 1;
-  while (true) {
-    signal.throwIfAborted();
-    filters.set("page", String(page));
-    const batch = await api<Page<AdminRecord>>(
-      `/admin/${directory}?${filters}`,
-      "GET",
-      undefined,
-      undefined,
-      signal,
-    );
-    for (const row of batch.items) records.set(row.id, row);
-    if (!batch.items.length || page * batch.page_size >= batch.total) break;
-    page++;
-  }
-  const matches = [...records.values()].filter((row) =>
-    ["display_name", "id", "organizer_id", "user_id"].some((key) =>
-      String(row[key] ?? "")
-        .toLocaleLowerCase()
-        .includes(search),
-    ),
+  return api<Page<AdminRecord>>(
+    `/admin/${directory}?${params}`,
+    "GET",
+    undefined,
+    undefined,
+    signal,
   );
-  const selectedPage = Math.max(1, Number(params.get("page")) || 1);
-  const pageSize = Math.min(
-    100,
-    Math.max(1, Number(params.get("page_size")) || 20),
-  );
-  return {
-    items: matches.slice(
-      (selectedPage - 1) * pageSize,
-      selectedPage * pageSize,
-    ),
-    total: matches.length,
-    page: selectedPage,
-    page_size: pageSize,
-  };
 }
 export const directoryTitles: Record<string, string> = {
   organizers: "Organizers",

@@ -103,7 +103,7 @@ test("organizer search keeps focus, debounces and finds names beyond the first p
     state.requests.filter((path) =>
       path.startsWith("/api/v1/admin/organizers?"),
     ).length,
-  ).toBe(3);
+  ).toBe(1);
   await search.pressSequentially(" missing", { delay: 350 });
   await expect(search).toBeFocused();
   await expect(

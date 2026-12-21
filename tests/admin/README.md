@@ -21,8 +21,7 @@ wait 300 ms after typing before updating the URL and retain previous results
 while fetching. Lists use explicit labelled columns instead of response key
 order, including the existing review `display_name` field.
 
-The organizer and review APIs currently search references rather than names.
-Their admin-only adapter searches the existing authorized list pages, retaining
-status/city filters and cancelling obsolete requests. This is suitable for the
-prototype; large directories should eventually use backend name search. No
-backend or participant/host frontend code was changed for these fixes.
+The organizer and review APIs now search names and references on the server.
+The frontend uses one filtered, paginated request rather than downloading every
+list page. Search keeps its debounce and cancellation behavior. Integration tests
+also exercise admin draft listing and inspection against the real FastAPI routes.
