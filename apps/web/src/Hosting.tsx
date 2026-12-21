@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Building2, Plus } from "lucide-react";
 import {
   api,
+  ApiError,
   type Event,
   type EventDraft,
   type Organizer,
@@ -32,6 +33,12 @@ import {
 import { useAction, useSession } from "../../shared/session";
 import { useEvent } from "./Events";
 import { CoverPicker, type UploadedCover } from "./CoverPicker";
+import { WizardErrorContext, WizardField } from "./WizardField";
+import {
+  fieldSteps,
+  validateWizard,
+  type WizardErrors,
+} from "./wizardValidation";
 
 type Member = {
   id: string;
@@ -627,6 +634,8 @@ export function Wizard() {
     [problem, setProblem] = useState(""),
     [dirty, setDirty] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<WizardErrors>({});
+  const [focusRequest, setFocusRequest] = useState(0);
   const [uploadedCover, setUploadedCover] = useState<UploadedCover>();
   const availableCover =
     uploadedCover ||
@@ -661,19 +670,122 @@ export function Wizard() {
   const publish = useAction<Event>(`/events/${eventId}/publish`, "POST", (e) =>
     navigate(`/host/events/${e.id}`),
   );
+  const serverNow = () =>
+    query.data?.server_time
+      ? Date.parse(query.data.server_time) +
+        Math.max(0, Date.now() - query.dataUpdatedAt)
+      : Date.now();
+  const validate = (value = form) =>
+    validateWizard(value, serverNow(), query.data?.status === "PUBLISHED");
+  useEffect(() => {
+    const key = Object.keys(fieldErrors).find(
+      (key) => fieldSteps[key] === step,
+    );
+    if (!key) return;
+    const frame = requestAnimationFrame(() => {
+      const input = document.querySelector<HTMLElement>(
+        `[data-wizard-field="${key}"] input, [data-wizard-field="${key}"] textarea, [data-wizard-field="${key}"] select`,
+      );
+      input?.focus({ preventScroll: true });
+      input?.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [step, focusRequest]);
+  function showIssues(errors: WizardErrors) {
+    setFieldErrors(errors);
+    setFocusRequest((value) => value + 1);
+    setProblem("Please check the highlighted fields before continuing.");
+    const first = Object.keys(errors).sort(
+      (a, b) => (fieldSteps[a] ?? 7) - (fieldSteps[b] ?? 7),
+    )[0];
+    const target = fieldSteps[first];
+    if (eventId && target !== undefined && target !== step)
+      navigate(`/host/events/${eventId}/edit/${steps[target]}`);
+  }
+  function handleServerError(error: unknown) {
+    if (!(error instanceof ApiError)) return;
+    const errors: WizardErrors = {};
+    const aliases: Record<string, string> = {
+      "Map link": "venue.map_link",
+      "Maximum guests": "capacity",
+      "Ticket price": "ticket_price_paise",
+      "Guests join by": "gift_opt_in_deadline",
+      "Host can draw after": "planned_draw_time",
+    };
+    for (const item of error.fields) {
+      const path = item.field.replace(/^body\./, "");
+      const key =
+        path in fieldSteps
+          ? path
+          : aliases[path] ||
+            Object.keys(fieldSteps).find(
+              (key) =>
+                key.split(".").at(-1)?.replaceAll("_", " ").toLowerCase() ===
+                path.toLowerCase(),
+            );
+      if (key) errors[key] = item.message;
+    }
+    const local = validate();
+    const related: Record<string, string[]> = {
+      CAPACITY_LIMIT: ["capacity"],
+      INVALID_TIMING: [
+        "starts_at",
+        "ends_at",
+        "booking_deadline",
+        "cancellation_deadline",
+      ],
+      INVALID_GIFT_TIMING: ["gift_opt_in_deadline", "planned_draw_time"],
+      EVENT_IN_PAST: ["starts_at", "booking_deadline"],
+      GIFT_INCOMPLETE: [
+        "gift_opt_in_deadline",
+        "planned_draw_time",
+        "gift_instructions",
+      ],
+      EVENT_INCOMPLETE: Object.keys(local),
+    };
+    for (const key of related[error.code] || [])
+      if (!errors[key]) errors[key] = local[key] || error.message;
+    if (Object.keys(errors).length) showIssues(errors);
+  }
+  function updateForm(next: EventDraft) {
+    setForm(next);
+    const checked = validate(next);
+    const remaining = Object.fromEntries(
+      Object.keys(fieldErrors)
+        .filter((key) => checked[key])
+        .map((key) => [key, checked[key]]),
+    );
+    setFieldErrors(remaining);
+    if (
+      !Object.keys(remaining).length &&
+      problem === "Please check the highlighted fields before continuing."
+    )
+      setProblem("");
+  }
   function set<K extends keyof EventDraft>(key: K, value: EventDraft[K]) {
     setDirty(true);
-    setForm((f) => ({ ...f, [key]: value }));
+    updateForm({ ...form, [key]: value });
   }
   function venue(key: string, value: unknown) {
     setDirty(true);
-    setForm((f) => ({
-      ...f,
-      venue: { ...defaults.venue!, ...f.venue, [key]: value },
-    }));
+    updateForm({
+      ...form,
+      venue: { ...defaults.venue!, ...form.venue, [key]: value },
+    });
   }
   async function persist(next: number | "exit") {
     setProblem("");
+    save.reset();
+    publish.reset();
+    if (typeof next === "number" && next > step) {
+      const errors = Object.fromEntries(
+        Object.entries(validate()).filter(([key]) => fieldSteps[key] === step),
+      );
+      if (Object.keys(errors).length) {
+        showIssues(errors);
+        return;
+      }
+    }
     try {
       const result = await save.mutateAsync(
         eventId ? { ...form, version } : form,
@@ -681,13 +793,14 @@ export function Wizard() {
       setForm(fromEvent(result));
       setVersion(result.version);
       setDirty(false);
+      setFieldErrors({});
       navigate(
         next === "exit"
           ? "/host/events"
           : `/host/events/${result.id}/edit/${steps[next]}`,
       );
-    } catch {
-      /* shared error panel retains inputs */
+    } catch (error) {
+      handleServerError(error);
     }
   }
   const theme = (form.theme || "custom") as Theme;
@@ -702,7 +815,7 @@ export function Wizard() {
       | "planned_draw_time",
     label: string,
   ) => (
-    <Field key={key} label={label}>
+    <WizardField key={key} name={key} label={label}>
       <input
         type="datetime-local"
         value={localTime(form[key], tz)}
@@ -715,7 +828,7 @@ export function Wizard() {
           }
         }}
       />
-    </Field>
+    </WizardField>
   );
   if (eventId && query.isPending)
     return (
@@ -730,490 +843,555 @@ export function Wizard() {
       </main>
     );
   return (
-    <ThemeScope theme={theme}>
-      <main className="container narrow" tabIndex={-1}>
-        <Back to="/host/events" label="My gatherings" />
-        <div className="row">
-          <div className="eyebrow">Create a gathering · {step + 1} / 8</div>
-          <small>
-            {dirty ? "Unsaved changes" : eventId ? "Draft saved" : "New draft"}
-          </small>
-        </div>
-        <StepProgress step={step} />
-        <h1>{titles[step]}</h1>
-        {step === 0 && (
-          <>
-            <p className="muted">
-              A little personality for your gathering. You can change it later.
-            </p>
-            <div className="theme-choices">
-              {(Object.keys(themeNames) as Theme[]).map((t) => (
-                <button
-                  key={t}
-                  className={`event-theme theme-choice ${theme === t ? "selected" : ""}`}
-                  style={themeStyle(t)}
-                  aria-pressed={theme === t}
-                  onClick={() => set("theme", t)}
-                >
-                  <span>{themeNames[t]}</span>
-                  <div className="theme-dots">
-                    <i style={{ background: "var(--event-brand)" }} />
-                    <i style={{ background: "var(--event-action)" }} />
-                    <i style={{ background: "var(--event-highlight)" }} />
-                  </div>
-                </button>
-              ))}
-            </div>
-            <Notice>
-              Themes change the look, not who can join or what they pay. Other
-              gathering types use the custom base.
-            </Notice>
-          </>
-        )}
-        {step === 1 && (
-          <>
-            <Field label="Event title">
-              <input
-                required
-                maxLength={140}
-                value={form.title}
-                onChange={(e) => set("title", e.target.value)}
-              />
-            </Field>
-            <Field label="The story">
-              <textarea
-                maxLength={5000}
-                value={form.description}
-                onChange={(e) => set("description", e.target.value)}
-              />
-            </Field>
-            <Field label="Category">
-              <select
-                value={form.category}
-                onChange={(e) =>
-                  set("category", e.target.value as EventDraft["category"])
-                }
-              >
-                {[
-                  "christmas",
-                  "new_year",
-                  "birthday",
-                  "coffee",
-                  "books",
-                  "games",
-                  "food",
-                  "alumni",
-                  "community",
-                  "celebration",
-                  "custom",
-                ].map((c) => (
-                  <option value={c} key={c}>
-                    {c.replace("_", " ")}
-                  </option>
+    <WizardErrorContext.Provider value={fieldErrors}>
+      <ThemeScope theme={theme}>
+        <main className="container narrow" tabIndex={-1}>
+          <Back to="/host/events" label="My gatherings" />
+          <div className="row">
+            <div className="eyebrow">Create a gathering · {step + 1} / 8</div>
+            <small>
+              {dirty
+                ? "Unsaved changes"
+                : eventId
+                  ? "Draft saved"
+                  : "New draft"}
+            </small>
+          </div>
+          <StepProgress step={step} />
+          <h1>{titles[step]}</h1>
+          {step === 0 && (
+            <>
+              <p className="muted">
+                A little personality for your gathering. You can change it
+                later.
+              </p>
+              <div className="theme-choices">
+                {(Object.keys(themeNames) as Theme[]).map((t) => (
+                  <button
+                    key={t}
+                    className={`event-theme theme-choice ${theme === t ? "selected" : ""}`}
+                    style={themeStyle(t)}
+                    aria-pressed={theme === t}
+                    onClick={() => set("theme", t)}
+                  >
+                    <span>{themeNames[t]}</span>
+                    <div className="theme-dots">
+                      <i style={{ background: "var(--event-brand)" }} />
+                      <i style={{ background: "var(--event-action)" }} />
+                      <i style={{ background: "var(--event-highlight)" }} />
+                    </div>
+                  </button>
                 ))}
-              </select>
-            </Field>
-            <Field label="Hosting as">
-              <select
-                value={form.organization_id || ""}
-                onChange={(e) => set("organization_id", e.target.value || null)}
-              >
-                <option value="">An individual host</option>
-                {organizations.data?.items
-                  .filter((o) => o.my_role !== "MEMBER")
-                  .map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}
+              </div>
+              <Notice>
+                Themes change the look, not who can join or what they pay. Other
+                gathering types use the custom base.
+              </Notice>
+            </>
+          )}
+          {step === 1 && (
+            <>
+              <WizardField name="title" label="Event title">
+                <input
+                  required
+                  maxLength={140}
+                  value={form.title}
+                  onChange={(e) => set("title", e.target.value)}
+                />
+              </WizardField>
+              <WizardField name="description" label="The story">
+                <textarea
+                  maxLength={5000}
+                  value={form.description}
+                  onChange={(e) => set("description", e.target.value)}
+                />
+              </WizardField>
+              <WizardField name="category" label="Category">
+                <select
+                  value={form.category}
+                  onChange={(e) =>
+                    set("category", e.target.value as EventDraft["category"])
+                  }
+                >
+                  {[
+                    "christmas",
+                    "new_year",
+                    "birthday",
+                    "coffee",
+                    "books",
+                    "games",
+                    "food",
+                    "alumni",
+                    "community",
+                    "celebration",
+                    "custom",
+                  ].map((c) => (
+                    <option value={c} key={c}>
+                      {c.replace("_", " ")}
                     </option>
                   ))}
-              </select>
-            </Field>
-            <h2 className="section-heading">Choose a cover</h2>
-            <CoverPicker
-              eventId={eventId}
-              selected={form.cover_asset_id || "photo0"}
-              uploaded={availableCover}
-              focalX={form.focal_x ?? 0.5}
-              focalY={form.focal_y ?? 0.5}
-              onBusy={setCoverBusy}
-              onSelect={(id, cover) => {
-                if (cover) setUploadedCover(cover);
-                set("cover_asset_id", id);
-              }}
-            />
-            <Field label="Cover focal point · horizontal">
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step=".05"
-                value={form.focal_x}
-                onChange={(e) => set("focal_x", Number(e.target.value))}
+                </select>
+              </WizardField>
+              <WizardField name="organization_id" label="Hosting as">
+                <select
+                  value={form.organization_id || ""}
+                  onChange={(e) =>
+                    set("organization_id", e.target.value || null)
+                  }
+                >
+                  <option value="">An individual host</option>
+                  {organizations.data?.items
+                    .filter((o) => o.my_role !== "MEMBER")
+                    .map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.name}
+                      </option>
+                    ))}
+                </select>
+              </WizardField>
+              <h2 className="section-heading">Choose a cover</h2>
+              <CoverPicker
+                eventId={eventId}
+                selected={form.cover_asset_id || "photo0"}
+                uploaded={availableCover}
+                focalX={form.focal_x ?? 0.5}
+                focalY={form.focal_y ?? 0.5}
+                onBusy={setCoverBusy}
+                onSelect={(id, cover) => {
+                  if (cover) setUploadedCover(cover);
+                  set("cover_asset_id", id);
+                }}
               />
-            </Field>
-            <Field label="Cover focal point · vertical">
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step=".05"
-                value={form.focal_y}
-                onChange={(e) => set("focal_y", Number(e.target.value))}
-              />
-            </Field>
-            <p className="small muted">
-              Curated photographs illustrate fictional gatherings. They do not
-              identify your guests.
-            </p>
-          </>
-        )}
-        {step === 2 && (
-          <>
-            <Field label="Event time zone">
-              <select
-                value={form.timezone}
-                onChange={(e) => set("timezone", e.target.value)}
+              <WizardField
+                name="focal_x"
+                label="Cover focal point · horizontal"
               >
-                {[
-                  ...new Set([
-                    tz,
-                    "Asia/Kolkata",
-                    "Asia/Dubai",
-                    "Asia/Singapore",
-                    "Europe/London",
-                    "America/New_York",
-                    "America/Los_Angeles",
-                    "Australia/Sydney",
-                  ]),
-                ].map((zone) => (
-                  <option key={zone} value={zone}>
-                    {zone}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <p className="small">
-              All entries below are local to {tz}. Time zone becomes fixed after
-              publication.
-            </p>
-            {schedule("starts_at", "Start")}
-            {schedule("ends_at", "End")}
-            {schedule("booking_deadline", "Bookings close")}
-            {schedule(
-              "cancellation_deadline",
-              "Free cancellation until · defaults to start",
-            )}
-          </>
-        )}
-        {step === 3 && (
-          <>
-            <Field label="Venue type">
-              <select
-                value={form.venue?.venue_type}
-                onChange={(e) => venue("venue_type", e.target.value)}
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step=".05"
+                  value={form.focal_x}
+                  onChange={(e) => set("focal_x", Number(e.target.value))}
+                />
+              </WizardField>
+              <WizardField name="focal_y" label="Cover focal point · vertical">
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step=".05"
+                  value={form.focal_y}
+                  onChange={(e) => set("focal_y", Number(e.target.value))}
+                />
+              </WizardField>
+              <p className="small muted">
+                Curated photographs illustrate fictional gatherings. They do not
+                identify your guests.
+              </p>
+            </>
+          )}
+          {step === 2 && (
+            <>
+              <WizardField name="timezone" label="Event time zone">
+                <select
+                  value={form.timezone}
+                  onChange={(e) => set("timezone", e.target.value)}
+                >
+                  {[
+                    ...new Set([
+                      tz,
+                      "Asia/Kolkata",
+                      "Asia/Dubai",
+                      "Asia/Singapore",
+                      "Europe/London",
+                      "America/New_York",
+                      "America/Los_Angeles",
+                      "Australia/Sydney",
+                    ]),
+                  ].map((zone) => (
+                    <option key={zone} value={zone}>
+                      {zone}
+                    </option>
+                  ))}
+                </select>
+              </WizardField>
+              <p className="small">
+                All entries below are local to {tz}. Time zone becomes fixed
+                after publication.
+              </p>
+              {schedule("starts_at", "Start")}
+              {schedule("ends_at", "End")}
+              {schedule("booking_deadline", "Bookings close")}
+              {schedule(
+                "cancellation_deadline",
+                "Free cancellation until · defaults to start",
+              )}
+            </>
+          )}
+          {step === 3 && (
+            <>
+              <WizardField name="venue.venue_type" label="Venue type">
+                <select
+                  value={form.venue?.venue_type}
+                  onChange={(e) => venue("venue_type", e.target.value)}
+                >
+                  <option value="BUSINESS_VENUE">Business venue</option>
+                  <option value="PUBLIC_VENUE">Public venue</option>
+                  <option value="PRIVATE_VENUE">Private venue</option>
+                </select>
+              </WizardField>
+              <WizardField name="venue.name" label="Venue name">
+                <input
+                  value={form.venue?.name}
+                  onChange={(e) => venue("name", e.target.value)}
+                />
+              </WizardField>
+              <WizardField name="city" label="City">
+                <input
+                  value={form.city}
+                  onChange={(e) => set("city", e.target.value)}
+                />
+              </WizardField>
+              <WizardField
+                name="venue.general_area"
+                label="General area · shown before booking"
               >
-                <option value="BUSINESS_VENUE">Business venue</option>
-                <option value="PUBLIC_VENUE">Public venue</option>
-                <option value="PRIVATE_VENUE">Private venue</option>
-              </select>
-            </Field>
-            <Field label="Venue name">
-              <input
-                value={form.venue?.name}
-                onChange={(e) => venue("name", e.target.value)}
-              />
-            </Field>
-            <Field label="City">
-              <input
-                value={form.city}
-                onChange={(e) => set("city", e.target.value)}
-              />
-            </Field>
-            <Field label="General area · shown before booking">
-              <input
-                value={form.venue?.general_area}
-                onChange={(e) => venue("general_area", e.target.value)}
-              />
-            </Field>
-            <Field
-              label="Exact address"
-              hint="Private-venue addresses stay hidden until confirmation. Don’t repeat them in public descriptions."
-            >
-              <textarea
-                value={form.venue?.address}
-                onChange={(e) => venue("address", e.target.value)}
-              />
-            </Field>
-            <Field label="Your first ten minutes · public overview">
-              <textarea
-                value={form.arrival_overview}
-                placeholder="Explain the welcome and first activity. Keep private directions below."
-                onChange={(e) => set("arrival_overview", e.target.value)}
-              />
-            </Field>
-            <Field label="Who greets guests?">
-              <input
-                value={form.greeter_label}
-                onChange={(e) => set("greeter_label", e.target.value)}
-              />
-            </Field>
-            <Field label="Exact meeting and arrival instructions">
-              <textarea
-                value={form.venue?.arrival_instructions}
-                onChange={(e) => venue("arrival_instructions", e.target.value)}
-              />
-            </Field>
-            <Field label="Accessibility">
-              <input
-                value={form.venue?.accessibility}
-                onChange={(e) => venue("accessibility", e.target.value)}
-              />
-            </Field>
-            <Field label="Map link · optional HTTPS">
-              <input
-                type="url"
-                value={form.venue?.map_link || ""}
-                onChange={(e) => venue("map_link", e.target.value || null)}
-              />
-            </Field>
-            <label>
-              <input
-                type="checkbox"
-                checked={form.venue?.permission_confirmed}
-                onChange={(e) =>
-                  venue("permission_confirmed", e.target.checked)
-                }
-              />
-              I have permission to host here.
-            </label>
-          </>
-        )}
-        {step === 4 && (
-          <>
-            <Field label="Maximum guests">
-              <input
-                type="number"
-                min="1"
-                max="500"
-                value={form.capacity}
-                onChange={(e) => set("capacity", Number(e.target.value))}
-              />
-            </Field>
-            <Field
-              label="Ticket price · INR"
-              hint="Use 0 for a free gathering. Checkout is a simulation."
-            >
-              <input
-                type="number"
-                min="0"
-                max="1000000"
-                step=".01"
-                value={(form.ticket_price_paise || 0) / 100}
-                onChange={(e) =>
-                  set(
-                    "ticket_price_paise",
-                    Math.round(Number(e.target.value) * 100),
-                  )
-                }
-              />
-            </Field>
-            <Notice>
-              No host, creation, or platform fees in this pilot. Guests pay no
-              real money.
-            </Notice>
-          </>
-        )}
-        {step === 5 && (
-          <>
-            <Field label="Visibility">
-              <select
-                value={form.visibility}
-                onChange={(e) =>
-                  set("visibility", e.target.value as EventDraft["visibility"])
-                }
+                <input
+                  value={form.venue?.general_area}
+                  onChange={(e) => venue("general_area", e.target.value)}
+                />
+              </WizardField>
+              <WizardField
+                name="venue.address"
+                label="Exact address"
+                hint="Private-venue addresses stay hidden until confirmation. Don’t repeat them in public descriptions."
               >
-                <option value="PUBLIC">Public · listed in Explore</option>
-                <option value="UNLISTED">
-                  Unlisted · anyone holding the link
-                </option>
-                <option value="INVITE_ONLY">
-                  Invite only · one guest per invitation
-                </option>
-              </select>
-            </Field>
-            <Notice>
-              {form.visibility === "PUBLIC"
-                ? "Public publishing requires Demo verification."
-                : form.visibility === "UNLISTED"
-                  ? "The link can be forwarded. An unlisted link is not participant-only privacy."
-                  : "Create separate single-use invitations after publishing. Redemption does not reserve a seat."}
-            </Notice>
-            <p>
-              Private-venue addresses stay hidden until a confirmed booking,
-              regardless of visibility.
-            </p>
-          </>
-        )}
-        {step === 6 && (
-          <>
-            <label>
-              <input
-                type="checkbox"
-                checked={form.gift_enabled}
-                onChange={(e) => set("gift_enabled", e.target.checked)}
-              />
-              Enable an optional gift exchange
-            </label>
-            {form.gift_enabled && (
-              <>
-                <Field label="Maximum gift budget · INR">
+                <textarea
+                  value={form.venue?.address}
+                  onChange={(e) => venue("address", e.target.value)}
+                />
+              </WizardField>
+              <WizardField
+                name="arrival_overview"
+                label="Your first ten minutes · public overview"
+              >
+                <textarea
+                  value={form.arrival_overview}
+                  placeholder="Explain the welcome and first activity. Keep private directions below."
+                  onChange={(e) => set("arrival_overview", e.target.value)}
+                />
+              </WizardField>
+              <WizardField name="greeter_label" label="Who greets guests?">
+                <input
+                  value={form.greeter_label}
+                  onChange={(e) => set("greeter_label", e.target.value)}
+                />
+              </WizardField>
+              <WizardField
+                name="venue.arrival_instructions"
+                label="Exact meeting and arrival instructions"
+              >
+                <textarea
+                  value={form.venue?.arrival_instructions}
+                  onChange={(e) =>
+                    venue("arrival_instructions", e.target.value)
+                  }
+                />
+              </WizardField>
+              <WizardField name="venue.accessibility" label="Accessibility">
+                <input
+                  value={form.venue?.accessibility}
+                  onChange={(e) => venue("accessibility", e.target.value)}
+                />
+              </WizardField>
+              <WizardField
+                name="venue.map_link"
+                label="Map link · optional HTTPS"
+              >
+                <input
+                  type="url"
+                  value={form.venue?.map_link || ""}
+                  onChange={(e) => venue("map_link", e.target.value || null)}
+                />
+              </WizardField>
+              <div
+                data-wizard-field="venue.permission_confirmed"
+                className={`wizard-permission${fieldErrors["venue.permission_confirmed"] ? " invalid" : ""}`}
+              >
+                <label>
                   <input
-                    type="number"
-                    min="0"
-                    step=".01"
-                    value={(form.gift_budget_paise || 0) / 100}
+                    type="checkbox"
+                    checked={form.venue?.permission_confirmed}
+                    aria-invalid={!!fieldErrors["venue.permission_confirmed"]}
+                    aria-describedby={
+                      fieldErrors["venue.permission_confirmed"]
+                        ? "venue-permission-error"
+                        : undefined
+                    }
                     onChange={(e) =>
-                      set(
-                        "gift_budget_paise",
-                        Math.round(Number(e.target.value) * 100),
-                      )
+                      venue("permission_confirmed", e.target.checked)
                     }
                   />
-                </Field>
-                {schedule("gift_opt_in_deadline", "Guests join by")}
-                {schedule("planned_draw_time", "Host can draw after")}
-                <Field label="Gift instructions">
-                  <textarea
-                    value={form.gift_instructions}
-                    onChange={(e) => set("gift_instructions", e.target.value)}
-                  />
-                </Field>
-                <Notice>
-                  The host draws manually. Names stay private; completed draws
-                  cannot be reshuffled.
-                </Notice>
-              </>
-            )}
-          </>
-        )}
-        {step === 7 && (
-          <>
-            <div className="event-hero" style={{ height: 230 }}>
-              <img
-                className="event-photo"
-                src={
-                  selectedCover?.cover_url ||
-                  photos[
-                    Number(
-                      (form.cover_asset_id || "photo0").replace("photo", ""),
+                  I have permission to host here.
+                </label>
+                {fieldErrors["venue.permission_confirmed"] && (
+                  <p
+                    className="field-error"
+                    role="alert"
+                    id="venue-permission-error"
+                  >
+                    {fieldErrors["venue.permission_confirmed"]}
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+          {step === 4 && (
+            <>
+              <WizardField name="capacity" label="Maximum guests">
+                <input
+                  type="number"
+                  min="1"
+                  max="500"
+                  value={form.capacity}
+                  onChange={(e) => set("capacity", Number(e.target.value))}
+                />
+              </WizardField>
+              <WizardField
+                name="ticket_price_paise"
+                label="Ticket price · INR"
+                hint="Use 0 for a free gathering. Checkout is a simulation."
+              >
+                <input
+                  type="number"
+                  min="0"
+                  max="1000000"
+                  step=".01"
+                  value={(form.ticket_price_paise || 0) / 100}
+                  onChange={(e) =>
+                    set(
+                      "ticket_price_paise",
+                      Math.round(Number(e.target.value) * 100),
                     )
-                  ]
-                }
-                style={{
-                  objectPosition: `${(form.focal_x || 0) * 100}% ${(form.focal_y || 0) * 100}%`,
-                }}
-                alt={
-                  selectedCover
-                    ? "Your uploaded gathering cover"
-                    : "Fictional gathering cover"
-                }
-              />
-            </div>
-            <h2>{form.title || "Your gathering title"}</h2>
-            <div className="badge-row">
-              <Badge>{themeNames[theme]}</Badge>
-              <Badge>{form.visibility}</Badge>
-              <Badge>{form.capacity} seats</Badge>
-            </div>
-            <p>{form.description || "Add your story in essentials."}</p>
-            <div className="data-row">
-              <span>Date and time</span>
-              <strong>{date(form.starts_at, tz)}</strong>
-            </div>
-            <div className="data-row">
-              <span>Venue</span>
-              <strong>{form.venue?.name || "Add a venue"}</strong>
-            </div>
-            <div className="data-row">
-              <span>Ticket · simulation</span>
-              <strong>{money(form.ticket_price_paise || 0)}</strong>
-            </div>
-            <div className="data-row">
-              <span>Gifting</span>
-              <strong>
-                {form.gift_enabled
-                  ? `Optional · ${money(form.gift_budget_paise || 0)}`
-                  : "Off"}
-              </strong>
-            </div>
-            <h2 className="section-heading">The first hello.</h2>
-            <p>{form.arrival_overview || "Add your arrival overview."}</p>
-            <p>{form.greeter_label || "Add who greets guests."}</p>
-            <Notice>
-              This preview uses your draft. Placeholder guidance is not
-              published as event information. All pilot fees are zero.
-            </Notice>
-            {form.visibility === "PUBLIC" && !query.data?.demo_verified && (
-              <Notice tone="warning">
-                Public publication needs Demo verification.{" "}
-                <Link className="inline-link" to="/host/review">
-                  View review status
-                </Link>
+                  }
+                />
+              </WizardField>
+              <Notice>
+                No host, creation, or platform fees in this pilot. Guests pay no
+                real money.
               </Notice>
+            </>
+          )}
+          {step === 5 && (
+            <>
+              <WizardField name="visibility" label="Visibility">
+                <select
+                  value={form.visibility}
+                  onChange={(e) =>
+                    set(
+                      "visibility",
+                      e.target.value as EventDraft["visibility"],
+                    )
+                  }
+                >
+                  <option value="PUBLIC">Public · listed in Explore</option>
+                  <option value="UNLISTED">
+                    Unlisted · anyone holding the link
+                  </option>
+                  <option value="INVITE_ONLY">
+                    Invite only · one guest per invitation
+                  </option>
+                </select>
+              </WizardField>
+              <Notice>
+                {form.visibility === "PUBLIC"
+                  ? "Public publishing requires Demo verification."
+                  : form.visibility === "UNLISTED"
+                    ? "The link can be forwarded. An unlisted link is not participant-only privacy."
+                    : "Create separate single-use invitations after publishing. Redemption does not reserve a seat."}
+              </Notice>
+              <p>
+                Private-venue addresses stay hidden until a confirmed booking,
+                regardless of visibility.
+              </p>
+            </>
+          )}
+          {step === 6 && (
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={form.gift_enabled}
+                  onChange={(e) => set("gift_enabled", e.target.checked)}
+                />
+                Enable an optional gift exchange
+              </label>
+              {form.gift_enabled && (
+                <>
+                  <WizardField
+                    name="gift_budget_paise"
+                    label="Maximum gift budget · INR"
+                  >
+                    <input
+                      type="number"
+                      min="0"
+                      step=".01"
+                      value={(form.gift_budget_paise || 0) / 100}
+                      onChange={(e) =>
+                        set(
+                          "gift_budget_paise",
+                          Math.round(Number(e.target.value) * 100),
+                        )
+                      }
+                    />
+                  </WizardField>
+                  {schedule("gift_opt_in_deadline", "Guests join by")}
+                  {schedule("planned_draw_time", "Host can draw after")}
+                  <WizardField
+                    name="gift_instructions"
+                    label="Gift instructions"
+                  >
+                    <textarea
+                      value={form.gift_instructions}
+                      onChange={(e) => set("gift_instructions", e.target.value)}
+                    />
+                  </WizardField>
+                  <Notice>
+                    The host draws manually. Names stay private; completed draws
+                    cannot be reshuffled.
+                  </Notice>
+                </>
+              )}
+            </>
+          )}
+          {step === 7 && (
+            <>
+              <div className="event-hero" style={{ height: 230 }}>
+                <img
+                  className="event-photo"
+                  src={
+                    selectedCover?.cover_url ||
+                    photos[
+                      Number(
+                        (form.cover_asset_id || "photo0").replace("photo", ""),
+                      )
+                    ]
+                  }
+                  style={{
+                    objectPosition: `${(form.focal_x || 0) * 100}% ${(form.focal_y || 0) * 100}%`,
+                  }}
+                  alt={
+                    selectedCover
+                      ? "Your uploaded gathering cover"
+                      : "Fictional gathering cover"
+                  }
+                />
+              </div>
+              <h2>{form.title || "Your gathering title"}</h2>
+              <div className="badge-row">
+                <Badge>{themeNames[theme]}</Badge>
+                <Badge>{form.visibility}</Badge>
+                <Badge>{form.capacity} seats</Badge>
+              </div>
+              <p>{form.description || "Add your story in essentials."}</p>
+              <div className="data-row">
+                <span>Date and time</span>
+                <strong>{date(form.starts_at, tz)}</strong>
+              </div>
+              <div className="data-row">
+                <span>Venue</span>
+                <strong>{form.venue?.name || "Add a venue"}</strong>
+              </div>
+              <div className="data-row">
+                <span>Ticket · simulation</span>
+                <strong>{money(form.ticket_price_paise || 0)}</strong>
+              </div>
+              <div className="data-row">
+                <span>Gifting</span>
+                <strong>
+                  {form.gift_enabled
+                    ? `Optional · ${money(form.gift_budget_paise || 0)}`
+                    : "Off"}
+                </strong>
+              </div>
+              <h2 className="section-heading">The first hello.</h2>
+              <p>{form.arrival_overview || "Add your arrival overview."}</p>
+              <p>{form.greeter_label || "Add who greets guests."}</p>
+              <Notice>
+                This preview uses your draft. Placeholder guidance is not
+                published as event information. All pilot fees are zero.
+              </Notice>
+              {form.visibility === "PUBLIC" && !query.data?.demo_verified && (
+                <Notice tone="warning">
+                  Public publication needs Demo verification.{" "}
+                  <Link className="inline-link" to="/host/review">
+                    View review status
+                  </Link>
+                </Notice>
+              )}
+            </>
+          )}
+          {problem && <Notice tone="error">{problem}</Notice>}
+          {save.error && <ErrorPanel error={save.error} />}{" "}
+          {publish.error && <ErrorPanel error={publish.error} />}
+          <div className="wizard-footer">
+            {step > 0 && (
+              <Button
+                variant="quiet"
+                disabled={save.isPending || coverBusy}
+                onClick={() => void persist(step - 1)}
+              >
+                Back
+              </Button>
             )}
-          </>
-        )}
-        {problem && <Notice tone="error">{problem}</Notice>}
-        {save.error && <ErrorPanel error={save.error} />}{" "}
-        {publish.error && <ErrorPanel error={publish.error} />}
-        <div className="wizard-footer">
-          {step > 0 && (
+            {step < 7 ? (
+              <Button
+                pending={save.isPending}
+                disabled={coverBusy}
+                onClick={() => void persist(step + 1)}
+              >
+                Continue <ArrowRight size={17} />
+              </Button>
+            ) : (
+              <Button
+                pending={publish.isPending || save.isPending}
+                disabled={
+                  coverBusy ||
+                  (form.visibility === "PUBLIC" && !query.data?.demo_verified)
+                }
+                onClick={async () => {
+                  setProblem("");
+                  save.reset();
+                  publish.reset();
+                  const errors = validate();
+                  if (Object.keys(errors).length) {
+                    showIssues(errors);
+                    return;
+                  }
+                  try {
+                    const saved = await save.mutateAsync({ ...form, version });
+                    setVersion(saved.version);
+                    setDirty(false);
+                    await publish.mutateAsync(undefined);
+                  } catch (error) {
+                    handleServerError(error);
+                  }
+                }}
+              >
+                Publish gathering
+              </Button>
+            )}
             <Button
               variant="quiet"
               disabled={save.isPending || coverBusy}
-              onClick={() => void persist(step - 1)}
+              onClick={() => void persist("exit")}
             >
-              Back
+              Save draft and exit
             </Button>
-          )}
-          {step < 7 ? (
-            <Button
-              pending={save.isPending}
-              disabled={coverBusy}
-              onClick={() => void persist(step + 1)}
-            >
-              Continue <ArrowRight size={17} />
-            </Button>
-          ) : (
-            <Button
-              pending={publish.isPending || save.isPending}
-              disabled={
-                coverBusy ||
-                (form.visibility === "PUBLIC" && !query.data?.demo_verified)
-              }
-              onClick={async () => {
-                try {
-                  const saved = await save.mutateAsync({ ...form, version });
-                  setVersion(saved.version);
-                  setDirty(false);
-                  publish.mutate(undefined);
-                } catch {
-                  /* keep draft */
-                }
-              }}
-            >
-              Publish gathering
-            </Button>
-          )}
-          <Button
-            variant="quiet"
-            disabled={save.isPending || coverBusy}
-            onClick={() => void persist("exit")}
-          >
-            Save draft and exit
-          </Button>
-        </div>
-      </main>
-    </ThemeScope>
+          </div>
+        </main>
+      </ThemeScope>
+    </WizardErrorContext.Provider>
   );
 }
