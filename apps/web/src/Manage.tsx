@@ -1,5 +1,12 @@
+import { CursorControls, useCursorPage } from "../../shared/pagination";
 import { useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -58,21 +65,18 @@ export function ManagePage() {
   const giftMode = tab === "gifts";
   const inviteMode = tab === "invitations";
   const statsMode = tab === "statistics";
-  const [search, setSearch] = useState(""),
-    [page, setPage] = useState(1),
-    [confirm, setConfirm] = useState<"draw" | "cancel" | null>(null),
+  const [guestParams, setGuestParams] = useSearchParams();
+  const search = guestParams.get("search") || "";
+  const [confirm, setConfirm] = useState<"draw" | "cancel" | null>(null),
     [reason, setReason] = useState(""),
     [expires, setExpires] = useState(""),
     [newInvite, setNewInvite] = useState("");
   const [expiryError, setExpiryError] = useState("");
-  const guests = useQuery({
-    queryKey: ["guests", eventId, search, page],
-    queryFn: () =>
-      api<Page<Guest>>(
-        `/events/${eventId}/attendees?search=${encodeURIComponent(search)}&page=${page}`,
-      ),
-    enabled: guestMode,
-  });
+  const guests = useCursorPage<Guest>(
+    `/events/${eventId}/attendees`,
+    ["guests", eventId],
+    guestMode,
+  );
   const invitations = useQuery({
     queryKey: ["invitations", eventId],
     queryFn: () =>
@@ -237,11 +241,14 @@ export function ManagePage() {
               <input
                 value={search}
                 onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
+                  setGuestParams(
+                    e.target.value ? { search: e.target.value } : {},
+                    { replace: true },
+                  );
                 }}
               />
             </Field>
+            <CursorControls navigation={guests.navigation} />
             {guests.isPending ? (
               <Loading />
             ) : guests.error ? (
@@ -254,26 +261,6 @@ export function ManagePage() {
                 {!guests.data?.items.length && (
                   <Notice>No confirmed guests match this search.</Notice>
                 )}
-                <div className="pagination">
-                  <Button
-                    variant="quiet"
-                    disabled={page <= 1}
-                    onClick={() => setPage(page - 1)}
-                  >
-                    Previous
-                  </Button>
-                  <small>Page {page}</small>
-                  <Button
-                    variant="quiet"
-                    disabled={
-                      !guests.data ||
-                      page * guests.data.page_size >= guests.data.total
-                    }
-                    onClick={() => setPage(page + 1)}
-                  >
-                    Next
-                  </Button>
-                </div>
               </>
             )}
           </>

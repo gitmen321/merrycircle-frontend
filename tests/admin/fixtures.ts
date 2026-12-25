@@ -302,6 +302,19 @@ export async function mockAdmin(
       options.pageSize || 100,
       Number(url.searchParams.get("page_size") || 20),
     );
+    if (url.searchParams.get("pagination") === "cursor") {
+      const offset = Number(
+        (url.searchParams.get("cursor") || "fixture:0").split(":")[1],
+      );
+      return json(route, {
+        items: matches.slice(offset, offset + size),
+        has_more: offset + size < matches.length,
+        next_cursor:
+          offset + size < matches.length ? `fixture:${offset + size}` : null,
+        page_size: size,
+        total: null,
+      });
+    }
     return json(route, {
       items: matches.slice((current - 1) * size, current * size),
       page: current,

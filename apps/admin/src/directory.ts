@@ -1,5 +1,5 @@
 import { money } from "../../../packages/ui/src";
-import { api, type Page } from "../../../packages/api-client/src/client";
+import { api, type CursorPage } from "../../../packages/api-client/src/client";
 
 export type AdminRecord = {
   id: string;
@@ -12,8 +12,8 @@ export async function loadDirectory(
   directory: string,
   params: URLSearchParams,
   signal: AbortSignal,
-): Promise<Page<AdminRecord>> {
-  return api<Page<AdminRecord>>(
+): Promise<CursorPage<AdminRecord>> {
+  return api<CursorPage<AdminRecord>>(
     `/admin/${directory}?${params}`,
     "GET",
     undefined,

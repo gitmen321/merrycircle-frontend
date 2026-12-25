@@ -12,6 +12,13 @@ export type Page<T> = {
   page: number;
   page_size: number;
 };
+export type CursorPage<T> = {
+  items: T[];
+  has_more: boolean;
+  next_cursor: string | null;
+  page_size: number;
+  total?: number | null;
+};
 export class ApiError extends Error {
   constructor(
     public code: string,

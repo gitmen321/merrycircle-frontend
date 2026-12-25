@@ -134,7 +134,12 @@ export async function mockMobile(
             },
             503,
           )
-        : json(route, { items: [event], page: 1, page_size: 20, total: 1 });
+        : json(route, {
+            items: [event],
+            has_more: false,
+            next_cursor: null,
+            page_size: 20,
+          });
     }
     if (path === `/events/${event.id}`) {
       if (request.method() === "PATCH") {
@@ -149,7 +154,12 @@ export async function mockMobile(
       return json(route, event);
     }
     if (path === "/host/events")
-      return json(route, { items: [event], total: 1, page: 1, page_size: 20 });
+      return json(route, {
+        items: [event],
+        has_more: false,
+        next_cursor: null,
+        page_size: 20,
+      });
     if (path === "/me/organizer-profile")
       return json(route, {
         id: "synthetic-host",
@@ -175,7 +185,14 @@ export async function mockMobile(
         201,
       );
     }
-    if (["/me/bookings", "/notifications", "/organizations"].includes(path))
+    if (["/me/bookings", "/notifications"].includes(path))
+      return json(route, {
+        items: [],
+        has_more: false,
+        next_cursor: null,
+        page_size: 20,
+      });
+    if (path === "/organizations")
       return json(route, { items: [], total: 0, page: 1, page_size: 20 });
     return json(
       route,

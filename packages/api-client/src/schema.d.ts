@@ -956,6 +956,58 @@ export interface components {
        */
       cover_is_illustration: boolean;
     };
+    /** CursorResponse[AttendeeView] */
+    CursorResponse_AttendeeView_: {
+      /** Items */
+      items: components["schemas"]["AttendeeView"][];
+      /** Has More */
+      has_more: boolean;
+      /** Next Cursor */
+      next_cursor?: string | null;
+      /** Page Size */
+      page_size: number;
+      /** Total */
+      total?: number | null;
+    };
+    /** CursorResponse[BookingView] */
+    CursorResponse_BookingView_: {
+      /** Items */
+      items: components["schemas"]["BookingView"][];
+      /** Has More */
+      has_more: boolean;
+      /** Next Cursor */
+      next_cursor?: string | null;
+      /** Page Size */
+      page_size: number;
+      /** Total */
+      total?: number | null;
+    };
+    /** CursorResponse[EventView] */
+    CursorResponse_EventView_: {
+      /** Items */
+      items: components["schemas"]["EventView"][];
+      /** Has More */
+      has_more: boolean;
+      /** Next Cursor */
+      next_cursor?: string | null;
+      /** Page Size */
+      page_size: number;
+      /** Total */
+      total?: number | null;
+    };
+    /** CursorResponse[NotificationView] */
+    CursorResponse_NotificationView_: {
+      /** Items */
+      items: components["schemas"]["NotificationView"][];
+      /** Has More */
+      has_more: boolean;
+      /** Next Cursor */
+      next_cursor?: string | null;
+      /** Page Size */
+      page_size: number;
+      /** Total */
+      total?: number | null;
+    };
     /** Decision */
     Decision: {
       /** Reason */
@@ -2172,6 +2224,9 @@ export interface operations {
       query?: {
         page?: number;
         page_size?: number;
+        pagination?: string;
+        cursor?: string | null;
+        include_total?: boolean;
       };
       header?: never;
       path?: never;
@@ -2185,7 +2240,9 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["PageResponse_EventView_"];
+          "application/json":
+            | components["schemas"]["PageResponse_EventView_"]
+            | components["schemas"]["CursorResponse_EventView_"];
         };
       };
       /** @description Validation Error */
@@ -2212,6 +2269,9 @@ export interface operations {
         page?: number;
         page_size?: number;
         sort?: string;
+        pagination?: string;
+        cursor?: string | null;
+        include_total?: boolean;
       };
       header?: never;
       path?: never;
@@ -2225,7 +2285,9 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["PageResponse_EventView_"];
+          "application/json":
+            | components["schemas"]["PageResponse_EventView_"]
+            | components["schemas"]["CursorResponse_EventView_"];
         };
       };
       /** @description Validation Error */
@@ -2515,6 +2577,9 @@ export interface operations {
         search?: string;
         page?: number;
         page_size?: number;
+        pagination?: string;
+        cursor?: string | null;
+        include_total?: boolean;
       };
       header?: never;
       path: {
@@ -2530,7 +2595,9 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["PageResponse_AttendeeView_"];
+          "application/json":
+            | components["schemas"]["PageResponse_AttendeeView_"]
+            | components["schemas"]["CursorResponse_AttendeeView_"];
         };
       };
       /** @description Validation Error */
@@ -3044,6 +3111,9 @@ export interface operations {
         period?: string;
         page?: number;
         page_size?: number;
+        pagination?: string;
+        cursor?: string | null;
+        include_total?: boolean;
       };
       header?: never;
       path?: never;
@@ -3057,7 +3127,9 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["PageResponse_BookingView_"];
+          "application/json":
+            | components["schemas"]["PageResponse_BookingView_"]
+            | components["schemas"]["CursorResponse_BookingView_"];
         };
       };
       /** @description Validation Error */
@@ -3371,6 +3443,9 @@ export interface operations {
       query?: {
         page?: number;
         page_size?: number;
+        pagination?: string;
+        cursor?: string | null;
+        include_total?: boolean;
       };
       header?: never;
       path?: never;
@@ -3384,7 +3459,9 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["PageResponse_NotificationView_"];
+          "application/json":
+            | components["schemas"]["PageResponse_NotificationView_"]
+            | components["schemas"]["CursorResponse_NotificationView_"];
         };
       };
       /** @description Validation Error */
@@ -3508,6 +3585,9 @@ export interface operations {
         sort?: string;
         page?: number;
         page_size?: number;
+        pagination?: string;
+        cursor?: string | null;
+        include_total?: boolean;
       };
       header?: never;
       path: {

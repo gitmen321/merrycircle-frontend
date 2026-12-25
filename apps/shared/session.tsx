@@ -120,14 +120,15 @@ export function useAction<T = unknown>(
 export function NavigationEffects() {
   const location = useLocation();
   const positions = useRef(new Map<string, number>());
-  const previousKey = useRef(location.key);
+  const navigationKey = `${location.pathname}:${new URLSearchParams(location.search).get("cursor") || ""}`;
+  const previousKey = useRef(navigationKey);
   useEffect(() => {
     const key = location.key;
-    const navigated = previousKey.current !== key;
-    previousKey.current = key;
+    const navigated = previousKey.current !== navigationKey;
+    previousKey.current = navigationKey;
     const y = positions.current.get(location.key) ?? 0;
     const frame = requestAnimationFrame(() => {
-      window.scrollTo(0, y);
+      if (navigated) window.scrollTo(0, y);
       if (navigated) {
         const main = document.querySelector("main");
         if (main) {
@@ -140,7 +141,7 @@ export function NavigationEffects() {
       cancelAnimationFrame(frame);
       positions.current.set(key, window.scrollY);
     };
-  }, [location.key]);
+  }, [location.key, navigationKey]);
   return null;
 }
 export const safeNext = (value: string | null, fallback = "/discover") =>

@@ -1,3 +1,4 @@
+import { CursorControls, useCursorPage } from "../../shared/pagination";
 import { useCallback, useState } from "react";
 import {
   Link,
@@ -55,7 +56,6 @@ import {
   display,
   fieldLabel,
   recordValue,
-  loadDirectory,
 } from "./directory";
 
 const nav = [
@@ -329,12 +329,11 @@ function Directory() {
     reports: ["OPEN", "RESOLVED"],
     jobs: ["PENDING", "RUNNING", "DONE", "FAILED"],
   };
-  const query = useQuery({
-    queryKey: ["admin-directory", directory, params.toString()],
-    queryFn: ({ signal }) => loadDirectory(directory, params, signal),
-    enabled: directory in directoryTitles,
-    placeholderData: keepPreviousData,
-  });
+  const query = useCursorPage<AdminRecord>(
+    `/admin/${directory}`,
+    ["admin-directory", directory],
+    directory in directoryTitles,
+  );
   const columns = directoryColumns[directory] || [];
   const returnTo = `/${directory}${params.size ? `?${params}` : ""}`;
   if (!(directory in directoryTitles))
@@ -349,6 +348,7 @@ function Directory() {
     <main className="container" tabIndex={-1}>
       <div className="eyebrow">Platform directory</div>
       <h1>{directoryTitles[directory]}</h1>
+      <CursorControls navigation={query.navigation} />
       {directory === "events" && (
         <Notice>
           Drafts are saved gatherings, not pending approval requests. Hosts
@@ -417,7 +417,7 @@ function Directory() {
         {query.isFetching
           ? "Updating results…"
           : query.data
-            ? `${query.data.total} ${query.data.total === 1 ? "record" : "records"}`
+            ? `${query.data.items.length} ${query.data.items.length === 1 ? "record shown" : "records shown"}`
             : ""}
       </p>
       {query.isPending ? (
@@ -495,26 +495,6 @@ function Directory() {
                 </Link>
               </article>
             ))}
-          </div>
-          <div className="pagination">
-            <Button
-              variant="quiet"
-              disabled={query.isFetching || query.data.page <= 1}
-              onClick={() => param("page", String(query.data!.page - 1))}
-            >
-              Previous
-            </Button>
-            <small>Page {query.data.page}</small>
-            <Button
-              variant="quiet"
-              disabled={
-                query.isFetching ||
-                query.data.page * query.data.page_size >= query.data.total
-              }
-              onClick={() => param("page", String(query.data!.page + 1))}
-            >
-              Next
-            </Button>
           </div>
         </>
       ) : (

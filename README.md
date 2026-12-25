@@ -1,5 +1,14 @@
 # MerryCircle frontend
 
+Part 2 uses cursor navigation for discovery, hosting, plans, inbox, attendees, and admin lists.
+Deploy the matching backend first; it must return `has_more` for `pagination=cursor`. Lists show the
+number displayed; exact totals are not downloaded on every page. Previous/Next/First results work
+with Back/Forward, and changing filters clears the cursor. No Redis changes are included.
+
+Current checkout: `C:\Users\Lenovo\projects\event_organizer\merrycircle-frontend`, alongside `server`.
+The backend [Part 2 guide](https://github.com/gitmen321/merrycircle-server/blob/main/docs/PERFORMANCE_PART2.md)
+contains the index migration, query measurements, concurrency coverage, and manual checks.
+
 Two mobile-first React applications with shared TypeScript UI and generated API types. Custom Python backend lives in the separate [merrycircle-server](https://github.com/gitmen321/merrycircle-server) repository.
 
 ```text

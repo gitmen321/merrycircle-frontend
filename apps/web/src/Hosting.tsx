@@ -1,3 +1,4 @@
+import { CursorControls, useCursorPage } from "../../shared/pagination";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -66,11 +67,7 @@ function useOrganizerStatus() {
 }
 export function HostDashboard() {
   const { session } = useSession();
-  const query = useQuery({
-    queryKey: ["host-events"],
-    queryFn: () => api<Page<Event>>("/host/events"),
-    refetchOnWindowFocus: "always",
-  });
+  const query = useCursorPage<Event>("/host/events", ["host-events"]);
   const organizer = useOrganizerStatus();
   return (
     <main className="container" tabIndex={-1}>
@@ -107,7 +104,7 @@ export function HostDashboard() {
         <>
           <div className="row section-heading">
             <h2>Your gatherings</h2>
-            <small>{query.data.total} created</small>
+            <small>{query.data.items.length} shown</small>
           </div>
           {query.data.items.some((event) => event.status === "DRAFT") && (
             <Notice>
@@ -135,6 +132,7 @@ export function HostDashboard() {
           Start with a coffee, a book, or a table. We’ll guide you through it.
         </Empty>
       )}
+      <CursorControls navigation={query.navigation} />
       <Link className="data-row" to="/organizations">
         <Building2 size={21} />
         Organizations and teammates <ArrowRight size={18} />
