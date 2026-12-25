@@ -24,6 +24,7 @@ export function useDirectoryFilters(directory: string) {
         value ? next.set(key, value) : next.delete(key);
       }
       next.delete("page");
+      next.delete("cursor");
       setParams(next, { replace: true });
     }, 300);
     return () => clearTimeout(timer);
@@ -40,6 +41,7 @@ export function useDirectoryFilters(directory: string) {
     }
     value ? next.set(key, value) : next.delete(key);
     if (key !== "page") next.delete("page");
+    if (key !== "cursor") next.delete("cursor");
     setParams(next);
   }
   return { params, param, draftSearch, setSearch, draftCity, setCity };

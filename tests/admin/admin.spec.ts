@@ -90,7 +90,9 @@ test("organizer search keeps focus, debounces and finds names beyond the first p
   const { state } = await mockAdmin(page, { slow: 150, pageSize: 10 });
   await page.goto("/admin/organizers");
   const search = page.getByRole("searchbox", { name: "Search" });
-  await expect(page.getByText("23 records", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("10 records shown", { exact: true }),
+  ).toBeVisible();
   state.requests.length = 0;
   await search.pressSequentially("Ananya", { delay: 70 });
   await expect(search).toBeFocused();
@@ -110,7 +112,9 @@ test("organizer search keeps focus, debounces and finds names beyond the first p
     page.getByRole("heading", { name: "Nothing to review here." }),
   ).toBeVisible();
   await search.fill("");
-  await expect(page.getByText("23 records", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("10 records shown", { exact: true }),
+  ).toBeVisible();
   await expect(search).toBeFocused();
 });
 
@@ -274,14 +278,21 @@ test("pagination, sort and browser Back retain the correct filters", async ({
 }) => {
   await mockAdmin(page);
   await page.goto("/admin/organizers");
-  await expect(page.getByText("Page 1", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Previous", exact: true }),
+  ).toBeDisabled();
   await page.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(page.getByText("Page 2", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/cursor=fixture%3A20/);
+  await expect(
+    page.getByRole("button", { name: "Previous", exact: true }),
+  ).toBeEnabled();
   await page.getByLabel("Sort by").selectOption("oldest");
-  await expect(page.getByText("Page 1", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Previous", exact: true }),
+  ).toBeDisabled();
   await expect(page).not.toHaveURL(/page=2/);
   await page.goBack();
-  await expect(page.getByText("Page 2", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/cursor=fixture%3A20/);
   await expect(page.getByLabel("Sort by")).toHaveValue("newest");
 });
 

@@ -1,3 +1,4 @@
+import { CursorControls, useCursorPage } from "./pagination";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -388,15 +389,13 @@ type InboxItem = {
   created_at: string;
 };
 export function InboxPage() {
-  const query = useQuery({
-    queryKey: ["notifications"],
-    queryFn: () => api<Page<InboxItem>>("/notifications"),
-  });
+  const query = useCursorPage<InboxItem>("/notifications", ["notifications"]);
   const client = useQueryClient();
   return (
     <main className="container narrow" tabIndex={-1}>
       <Back to="/discover" />
       <h1>A little update.</h1>
+      <CursorControls navigation={query.navigation} />
       <p className="muted">Your bookings, gatherings, and surprises.</p>
       {query.isPending ? (
         <Loading />

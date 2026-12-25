@@ -1,3 +1,4 @@
+import { CursorControls, useCursorPage } from "../../shared/pagination";
 import { useEffect, useState } from "react";
 import {
   Link,
@@ -440,14 +441,12 @@ export function BookingPage() {
 export function BookingsPage() {
   const [params, setParams] = useSearchParams();
   const period = params.get("period") || "upcoming";
-  const query = useQuery({
-    queryKey: ["bookings", period],
-    queryFn: () => api<Page<Booking>>(`/me/bookings?period=${period}`),
-  });
+  const query = useCursorPage<Booking>("/me/bookings", ["bookings", period]);
   return (
     <main className="container reading" tabIndex={-1}>
       <div className="eyebrow">Good things ahead</div>
       <h1>My plans.</h1>
+      <CursorControls navigation={query.navigation} />
       <div className="cluster" style={{ marginBottom: 25 }}>
         {["upcoming", "past"].map((p) => (
           <button

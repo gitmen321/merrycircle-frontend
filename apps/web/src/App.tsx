@@ -1,3 +1,4 @@
+import { CursorControls, useCursorPage } from "../../shared/pagination";
 import { useState } from "react";
 import {
   Link,
@@ -7,7 +8,6 @@ import {
   useLocation,
   useSearchParams,
 } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   Bell,
@@ -22,9 +22,7 @@ import {
   UserRound,
 } from "lucide-react";
 import {
-  api,
   type Event,
-  type Page,
   type Theme,
 } from "../../../packages/api-client/src/client";
 import {
@@ -347,10 +345,11 @@ function Welcome() {
 function Discovery() {
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState(false);
-  const query = useQuery({
-    queryKey: ["events", params.toString()],
-    queryFn: () => api<Page<Event>>(`/events?${params}`),
-  });
+  const query = useCursorPage<Event>("/events", ["events"]);
+  async function refresh() {
+    if (params.has("cursor")) query.navigation.first();
+    else await query.refetch();
+  }
   const city = params.get("city") || "";
   const [draftCity, setDraftCity] = useState(city),
     [draftPrice, setDraftPrice] = useState(params.get("price") || ""),
@@ -362,10 +361,11 @@ function Discovery() {
     const next = new URLSearchParams(params);
     next.get("theme") === t ? next.delete("theme") : next.set("theme", t);
     next.delete("page");
+    next.delete("cursor");
     setParams(next);
   }
   return (
-    <PullToRefresh refresh={() => query.refetch()} busy={query.isFetching}>
+    <PullToRefresh refresh={refresh} busy={query.isFetching}>
       <main className="container discovery-page" tabIndex={-1}>
         <div className="welcome-greeting">
           <MapPin size={16} />
@@ -414,16 +414,18 @@ function Discovery() {
             aria-label="Refresh gatherings"
             aria-busy={query.isFetching}
             disabled={query.isFetching}
-            onClick={() => void query.refetch()}
+            onClick={() => void refresh()}
           >
             <RefreshCw size={20} />
           </button>
         </div>
         {query.data && (
           <p className="small muted results-count">
-            {query.data.total}{" "}
-            {query.data.total === 1 ? "gathering" : "gatherings"} · Pull down to
-            refresh, or use the refresh button.
+            {query.data.items.length}{" "}
+            {query.data.items.length === 1
+              ? "gathering shown"
+              : "gatherings shown"}{" "}
+            · Pull down to refresh, or use the refresh button.
           </p>
         )}
         {query.isFetching && !query.isPending && (
@@ -440,33 +442,6 @@ function Discovery() {
                 <EventCard key={event.id} event={event} />
               ))}
             </div>
-            <div className="pagination">
-              <Button
-                variant="quiet"
-                disabled={Number(params.get("page") || 1) <= 1}
-                onClick={() => {
-                  const n = new URLSearchParams(params);
-                  n.set("page", String(Number(n.get("page") || 1) - 1));
-                  setParams(n);
-                }}
-              >
-                Previous
-              </Button>
-              <small>Page {query.data.page}</small>
-              <Button
-                variant="quiet"
-                disabled={
-                  query.data.page * query.data.page_size >= query.data.total
-                }
-                onClick={() => {
-                  const n = new URLSearchParams(params);
-                  n.set("page", String(Number(n.get("page") || 1) + 1));
-                  setParams(n);
-                }}
-              >
-                Next
-              </Button>
-            </div>
           </>
         ) : (
           <Empty title="Nothing nearby yet.">
@@ -479,6 +454,7 @@ function Discovery() {
             </p>
           </Empty>
         )}
+        <CursorControls navigation={query.navigation} />
         <p className="footer-note">
           Curated covers are fictional illustrations; hosts may upload their own
           photos. Prices and checkout are simulated during this pilot.
@@ -501,6 +477,7 @@ function Discovery() {
                   v ? n.set(k, v) : n.delete(k);
                 }
                 n.delete("page");
+                n.delete("cursor");
                 setParams(n);
                 setFilter(false);
               }}
