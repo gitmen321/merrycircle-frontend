@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import {
   api,
+  adminApp,
   type Organizer,
   type Page,
   type Session,
@@ -33,13 +34,10 @@ import {
 } from "../../packages/ui/src";
 import { safeNext, useAction, useSession } from "./session";
 
-export function AuthPage({
-  signup = false,
-  admin = false,
-}: {
-  signup?: boolean;
-  admin?: boolean;
-}) {
+export function AuthPage({ signup = false }: { signup?: boolean }) {
+  // Fixed by the app's Vite configuration, so the other realm's UI is removed
+  // from the production bundle rather than selected by a URL or user input.
+  const admin = adminApp;
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const {
@@ -52,6 +50,8 @@ export function AuthPage({
     [password, setPassword] = useState(""),
     [name, setName] = useState(""),
     [adult, setAdult] = useState(false);
+  const [factor, setFactor] = useState("");
+  const [useRecoveryCode, setUseRecoveryCode] = useState(false);
   const mutation = useAction<Session>(
     admin ? "/admin/auth/login" : signup ? "/auth/register" : "/auth/login",
     "POST",
@@ -67,7 +67,15 @@ export function AuthPage({
     mutation.mutate(
       signup
         ? { email, password, display_name: name, adult_attested: adult }
-        : { email, password },
+        : admin
+          ? {
+              email,
+              password,
+              ...(useRecoveryCode
+                ? { recovery_code: factor }
+                : { otp_code: factor }),
+            }
+          : { email, password },
     );
   }
   if (sessionPending)
@@ -150,6 +158,43 @@ export function AuthPage({
               onChange={(e) => setPassword(e.target.value)}
             />
           </Field>
+          {admin && (
+            <>
+              <Field
+                label={
+                  useRecoveryCode ? "Admin recovery code" : "Authenticator code"
+                }
+                hint={
+                  useRecoveryCode
+                    ? "Each saved recovery code can be used once."
+                    : "Enter the six-digit code from your authenticator app."
+                }
+              >
+                <input
+                  required
+                  value={factor}
+                  autoComplete="one-time-code"
+                  inputMode={useRecoveryCode ? "text" : "numeric"}
+                  pattern={useRecoveryCode ? undefined : "[0-9]{6}"}
+                  minLength={useRecoveryCode ? 20 : 6}
+                  maxLength={useRecoveryCode ? 128 : 6}
+                  onChange={(e) => setFactor(e.target.value)}
+                />
+              </Field>
+              <button
+                className="inline-link small"
+                type="button"
+                onClick={() => {
+                  setUseRecoveryCode(!useRecoveryCode);
+                  setFactor("");
+                }}
+              >
+                {useRecoveryCode
+                  ? "Use authenticator instead"
+                  : "Use a recovery code"}
+              </button>
+            </>
+          )}
           {signup && (
             <label className="small">
               <input

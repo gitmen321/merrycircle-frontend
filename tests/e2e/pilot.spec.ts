@@ -106,10 +106,17 @@ test("host theme selection survives draft save and reload", async ({
 });
 
 test("separate admin application reads actual metrics", async ({ page }) => {
-  await page.goto("http://127.0.0.1:5174/admin/login");
+  test.skip(
+    !process.env.MERRYCIRCLE_TEST_ADMIN_OTP,
+    "Operator-enrolled admin and a fresh OTP are required; demo seeding no longer creates administrators.",
+  );
+  await page.goto("http://127.0.0.1:5174/login");
   const account = data.accounts.admin;
   await page.getByLabel("Email address").fill(account.email);
   await page.getByLabel("Password", { exact: true }).fill(account.password);
+  await page
+    .getByLabel("Authenticator code")
+    .fill(process.env.MERRYCIRCLE_TEST_ADMIN_OTP!);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "A view of the circle." }),

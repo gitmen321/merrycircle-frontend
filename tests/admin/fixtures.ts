@@ -141,6 +141,7 @@ export async function mockAdmin(
     signedIn: options.signedIn ?? true,
     failed: Boolean(options.failDirectory),
     loginFailures: 0,
+    loginInputs: [] as Array<Record<string, unknown>>,
     mutations: [] as Array<{ path: string; body: Record<string, unknown> }>,
     requests: [] as string[],
   };
@@ -163,7 +164,7 @@ export async function mockAdmin(
       csrf_token: "synthetic-csrf",
       pending_invitation: false,
     });
-    if (path === "/auth/session") return json(route, session());
+    if (path === "/admin/auth/session") return json(route, session());
     if (path === "/auth/recovery/complete") {
       const input = request.postDataJSON();
       if (input.token !== "synthetic-code")
@@ -183,7 +184,13 @@ export async function mockAdmin(
     }
     if (path === "/admin/auth/login") {
       const input = request.postDataJSON();
-      if (input.password !== "synthetic-password" || options.ordinary) {
+      state.loginInputs.push(input);
+      if (
+        input.password !== "synthetic-password" ||
+        (input.otp_code !== "123456" &&
+          input.recovery_code !== "synthetic-admin-recovery-code") ||
+        options.ordinary
+      ) {
         state.loginFailures++;
         return json(
           route,
@@ -200,7 +207,7 @@ export async function mockAdmin(
       state.signedIn = true;
       return json(route, session());
     }
-    if (path === "/auth/logout") {
+    if (path === "/admin/auth/logout") {
       state.signedIn = false;
       return route.fulfill({ status: 204 });
     }

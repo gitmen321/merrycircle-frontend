@@ -18,4 +18,13 @@ jobs:
       - run: npm test
       - run: npm run frames && git diff --exit-code docs/FRAME_MAP.md
       - run: npm run generate:api && git diff --exit-code packages/api-client/src/schema.d.ts
-      - run: npm run build:hosting
+      - name: Build and verify the public deployment
+        env:
+          MERRYCIRCLE_APP: web
+          MERRYCIRCLE_API_ORIGIN: https://merrycircle-api.onrender.com
+        run: npm run build:hosting && node scripts/check-hosting.mjs
+      - name: Build and verify the admin deployment
+        env:
+          MERRYCIRCLE_APP: admin
+          MERRYCIRCLE_API_ORIGIN: https://merrycircle-api.onrender.com
+        run: npm run build:hosting && node scripts/check-hosting.mjs

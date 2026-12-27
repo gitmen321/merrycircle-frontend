@@ -88,6 +88,12 @@ export function Protected({
     return (
       <ErrorPanel error={new Error("Administrator access is required.")} />
     );
+  if (!admin && session.user.is_admin)
+    return (
+      <ErrorPanel
+        error={new Error("Please sign in with your guest or host account.")}
+      />
+    );
   return <>{children}</>;
 }
 export function useAction<T = unknown>(

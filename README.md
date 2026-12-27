@@ -36,7 +36,7 @@ Open http://127.0.0.1:5173. In another terminal:
 npm run dev:admin
 ```
 
-Admin: http://127.0.0.1:5174/admin/. Both Vite servers proxy `/api` to the custom FastAPI server on 8000. Each app has its own Vite dependency cache. No frontend Supabase credentials or API keys are required.
+Admin: http://127.0.0.1:5174/login. Both Vite servers proxy `/api` to the custom FastAPI server on 8000. Admin sign-in requires its independent password and authenticator/recovery code. Each app has its own Vite dependency cache. No frontend Supabase credentials or API keys are required.
 
 Use the generated synthetic accounts from the server's gitignored `.local/demo-pilot.json` for local demos. There are no default credentials or developer-email admin accounts in the interface. Email and host review are not real identity verification; all payments are explicitly simulated.
 
@@ -66,10 +66,10 @@ Browser tests use installed Google Chrome, one worker, the local API, and the se
 
 DM Sans and Fraunces are bundled with the supplied SIL Open Font Licenses. Illustrations come from the owner-supplied MerryCircle design package and depict fictional gatherings, not actual attendees. See `public/licenses/` and [asset records](docs/ASSETS.md).
 
-Production builds are separate in `dist/web` and `dist/admin`. Future hosting must serve `/`, `/admin/`, and `/api` under one HTTPS origin with correct SPA fallbacks. Publishing is a separate explicit decision; this repository has not been deployed.
+Production builds are separate in `dist/web` and `dist/admin` and must be deployed to separate Vercel projects. Each app uses its own same-origin API proxy and host-only cookies. The user project returns 404 for `/admin` and never packages the admin dashboard.
 
 ## Render + Vercel pilot
 
-`npm run build:hosting` packages the separate apps in `dist/site` for one Vercel project. `vercel.json` sends `/api` to the exact HTTPS Render origin in Vercel's `MERRYCIRCLE_API_ORIGIN` environment setting and provides both SPA fallbacks. No database credentials belong in Vercel. `node scripts/check-hosting.mjs` rehearses the built paths, assets and session-cookie proxy locally with the backend running.
+`npm run build:hosting` packages exactly one app as a Vercel Build Output API artifact in `.vercel/output`. Set `MERRYCIRCLE_APP=web` on the public project and `MERRYCIRCLE_APP=admin` on a second project using the same repository. Both need `MERRYCIRCLE_API_ORIGIN` set to the exact HTTPS Render origin, without a trailing slash. Clear the old Output Directory override. `node scripts/check-hosting.mjs` verifies the built app/API boundaries without deploying. No database or MFA credentials belong in Vercel. See the backend repository's `docs/ADMIN_SECURITY.md` before rollout: migration 0005 and administrator enrollment are required. OAuth remains deferred.
 
 Follow the [complete setup guide](https://github.com/gitmen321/merrycircle-server/blob/main/docs/HOSTING_RENDER_VERCEL.md) for Render variables, Supabase session-pooler credentials, origin matching, admin promotion and checks before sharing. This prepares configuration; it does not create or deploy cloud services. Free Render sleep delays inbox jobs and initial requests.
