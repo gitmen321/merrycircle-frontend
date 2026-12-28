@@ -1,5 +1,9 @@
 # MerryCircle frontend
 
+![MerryCircle current system design](docs/architecture/images/01-system.png)
+
+[Full-size SVG](docs/architecture/images/01-system.svg) · [Editable Mermaid source](docs/architecture/mermaid/01-system.mmd) · [Packages, tests, deployment split, commands and migrations](docs/STACK_AND_OPERATIONS.md)
+
 The user app currently shows Google-only sign-in, configured by the backend's public `/api/v1/auth/google/config` response. Password registration and recovery screens are hidden; their backend APIs and saved credentials remain intact. Add GOOGLE_CLIENT_ID in the backend only, after migration 0006. No additional Vercel Google variable or client secret is needed. See [Google-only UI and existing-account guidance](docs/GOOGLE_ONLY_UI.md) and the server repository's `docs/GOOGLE_SIGNIN.md` for Console origins, safe linking and rollout. Admin sign-in remains password plus MFA.
 
 Part 2 uses cursor navigation for discovery, hosting, plans, inbox, attendees, and admin lists.
@@ -25,14 +29,14 @@ docs           All 193 stable design-frame mappings
 
 ## Start locally
 
-Use Node 24 LTS (also verified here with Node 25.2) and npm. Keep `frontend/` beside `server/` for the supplied integration scripts.
+Use Node 24 LTS and npm. Keep `merrycircle-frontend/` beside `server/` for the supplied integration scripts.
 
 ```powershell
 npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. In another terminal:
+Open http://localhost:5173 so the browser origin matches the configured Google client. In another terminal:
 
 ```powershell
 npm run dev:admin
@@ -40,7 +44,7 @@ npm run dev:admin
 
 Admin: http://127.0.0.1:5174/login. Both Vite servers proxy `/api` to the custom FastAPI server on 8000. Admin sign-in requires its independent password and authenticator/recovery code. Each app has its own Vite dependency cache. No frontend Supabase credentials or API keys are required.
 
-Use the generated synthetic accounts from the server's gitignored `.local/demo-pilot.json` for local demos. There are no default credentials or developer-email admin accounts in the interface. Email and host review are not real identity verification; all payments are explicitly simulated.
+Use your own Google account for manual user-app checks. Synthetic accounts in the server's gitignored `.local/demo-pilot.json` are used through the retained API in optional product-journey tests. They are not hard-coded UI identities, and seeding does not create an administrator. Admin credentials and MFA are enrolled separately by the operator. Google confirms account identity; demo host review does not verify a host's real-world identity or guarantee safety. All payments are explicitly simulated.
 
 ## Checks and contract sync
 
