@@ -448,20 +448,14 @@ export function InvitationPage() {
       ) : (
         <>
           <Notice>
-            Sign in or create an account to accept. Your invitation is waiting
-            in this tab’s session.
+            Continue with Google to accept. Your invitation is waiting in this
+            tab’s session.
           </Notice>
           <Link
             className="button primary"
             to="/login?next=%2Finvitations%2Fredeem"
           >
-            Sign in to continue
-          </Link>
-          <Link
-            className="button secondary"
-            to="/signup?next=%2Finvitations%2Fredeem"
-          >
-            Create account
+            Continue with Google
           </Link>
         </>
       )}

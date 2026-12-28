@@ -282,19 +282,14 @@ test("mobile inputs avoid iOS auto zoom while accessibility zoom and reduced mot
   const { state } = await mockMobile(page, { signedIn: false });
   await page.goto("/login");
   await expect(page.getByLabel("Authenticator code")).toHaveCount(0);
-  expect(
-    await page
-      .getByLabel("Email address")
-      .evaluate((input) => parseFloat(getComputedStyle(input).fontSize)),
-  ).toBeGreaterThanOrEqual(16);
+  await expect(page.getByLabel("Email address")).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "A warm welcome." }),
+  ).toBeVisible();
   const viewport = await page
     .locator('meta[name="viewport"]')
     .getAttribute("content");
   expect(viewport).not.toMatch(/user-scalable=no|maximum-scale=1/);
-  await page.getByLabel("Email address").fill("guest@example.test");
-  await page.getByLabel("Password", { exact: true }).fill("synthetic-user-password");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/discover$/);
   await page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
   state.signedIn = true;
   await page.goto("/discover");

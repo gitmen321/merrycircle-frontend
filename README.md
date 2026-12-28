@@ -1,6 +1,6 @@
 # MerryCircle frontend
 
-User Google sign-in is optional and configured by the backend's public `/api/v1/auth/google/config` response. Add GOOGLE_CLIENT_ID in the backend only, after migration 0006. No additional Vercel Google variable or client secret is needed. See the server repository's `docs/GOOGLE_SIGNIN.md` for Console origins, safe linking and rollout. Admin sign-in remains password plus MFA.
+The user app currently shows Google-only sign-in, configured by the backend's public `/api/v1/auth/google/config` response. Password registration and recovery screens are hidden; their backend APIs and saved credentials remain intact. Add GOOGLE_CLIENT_ID in the backend only, after migration 0006. No additional Vercel Google variable or client secret is needed. See [Google-only UI and existing-account guidance](docs/GOOGLE_ONLY_UI.md) and the server repository's `docs/GOOGLE_SIGNIN.md` for Console origins, safe linking and rollout. Admin sign-in remains password plus MFA.
 
 Part 2 uses cursor navigation for discovery, hosting, plans, inbox, attendees, and admin lists.
 Deploy the matching backend first; it must return `has_more` for `pagination=cursor`. Lists show the
@@ -72,6 +72,6 @@ Production builds are separate in `dist/web` and `dist/admin` and must be deploy
 
 ## Render + Vercel pilot
 
-`npm run build:hosting` packages exactly one app as a Vercel Build Output API artifact in `.vercel/output`. Set `MERRYCIRCLE_APP=web` on the public project and `MERRYCIRCLE_APP=admin` on a second project using the same repository. Both need `MERRYCIRCLE_API_ORIGIN` set to the exact HTTPS Render origin, without a trailing slash. Clear the old Output Directory override. `node scripts/check-hosting.mjs` verifies the built app/API boundaries without deploying. No database or MFA credentials belong in Vercel. See the backend repository's `docs/ADMIN_SECURITY.md` before rollout: migration 0005 and administrator enrollment are required. OAuth remains deferred.
+`npm run build:hosting` packages exactly one app as a Vercel Build Output API artifact in `.vercel/output`. Set `MERRYCIRCLE_APP=web` on the public project and `MERRYCIRCLE_APP=admin` on a second project using the same repository. Both need `MERRYCIRCLE_API_ORIGIN` set to the exact HTTPS Render origin, without a trailing slash. Clear the old Output Directory override. `node scripts/check-hosting.mjs` verifies the built app/API boundaries without deploying. No database or MFA credentials belong in Vercel. See the backend repository's `docs/ADMIN_SECURITY.md` and `docs/GOOGLE_SIGNIN.md` before rollout: the backend must be at migration 0006 and administrator enrollment is required. This frontend UI change introduces no further migration or environment variables.
 
 Follow the [complete setup guide](https://github.com/gitmen321/merrycircle-server/blob/main/docs/HOSTING_RENDER_VERCEL.md) for Render variables, Supabase session-pooler credentials, origin matching, admin promotion and checks before sharing. This prepares configuration; it does not create or deploy cloud services. Free Render sleep delays inbox jobs and initial requests.

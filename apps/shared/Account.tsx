@@ -34,8 +34,15 @@ import {
 } from "../../packages/ui/src";
 import { safeNext, useAction, useSession } from "./session";
 import { GoogleAccountLink, GoogleSignIn } from "./GoogleSignIn";
+import { UserAuthPage } from "./UserAuthPage";
 
 export function AuthPage({ signup = false }: { signup?: boolean }) {
+  return adminApp ? <PasswordAuthPage signup={signup} /> : <UserAuthPage />;
+}
+
+// Retained for password authentication's future return. Only the admin app
+// currently mounts this form; the public app mounts Google-only sign-in.
+function PasswordAuthPage({ signup = false }: { signup?: boolean }) {
   // Fixed by the app's Vite configuration, so the other realm's UI is removed
   // from the production bundle rather than selected by a URL or user input.
   const admin = adminApp;
@@ -392,7 +399,6 @@ export function ProfilePage() {
           <Bell size={20} />
           Inbox
         </Link>
-        <Link to="/recovery">Password recovery</Link>
         <Link to="/install">
           <Download size={20} />
           Install MerryCircle

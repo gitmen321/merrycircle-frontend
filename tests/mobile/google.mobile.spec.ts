@@ -39,7 +39,7 @@ async function googleFixture(
     if (options.scriptFailure) return route.abort();
     return route.fulfill({
       contentType: "application/javascript",
-      body: `window.google={accounts:{id:{initialize:function(options){window.__googleOptions=options},renderButton:function(parent){var button=document.createElement('button');button.type='button';button.textContent='Continue with Google';button.onclick=function(){window.__googleOptions.callback({credential:'synthetic-google-proof'})};parent.appendChild(button)}}}};`,
+      body: `window.google={accounts:{id:{initialize:function(options){window.__googleOptions=options},renderButton:function(parent,options){var button=document.createElement('button');button.type='button';button.textContent='Continue with Google';button.style.cssText='height:44px;border:1px solid #dadce0;border-radius:24px;background:white;color:#1f1f1f;width:'+options.width+'px';button.onclick=function(){window.__googleOptions.callback({credential:'synthetic-google-proof'})};parent.appendChild(button)}}}};`,
     });
   });
   await page.route("**/api/v1/**", async (route) => {
@@ -164,16 +164,12 @@ test("unfinished Google signup expires and requires a fresh Google challenge", a
   expect(fixture.submissions).toHaveLength(1);
 });
 
-test("Google signup preserves adult attestation and uses the server nonce", async ({
+test("legacy signup opens Google-only login and preserves adult attestation and the server nonce", async ({
   page,
 }) => {
-  const fixture = await googleFixture(page);
-  await page.goto("/signup");
-  await expect(
-    page.getByText("Confirm you are 18 or older to continue with Google."),
-  ).toBeVisible();
-  expect(fixture.scriptRequests()).toBe(0);
-  await page.getByRole("checkbox").check();
+  const fixture = await googleFixture(page, { newAccount: true });
+  await page.goto("/signup?next=%2Fdiscover");
+  await expect(page).toHaveURL(/\/login\?next=%2Fdiscover$/);
   await expect
     .poll(() =>
       page.evaluate(() => Reflect.get(window, "__googleOptions")?.nonce),
@@ -182,9 +178,13 @@ test("Google signup preserves adult attestation and uses the server nonce", asyn
   await page
     .getByRole("button", { name: "Continue with Google", exact: true })
     .click();
+  await page.getByRole("checkbox").check();
+  await page
+    .getByRole("button", { name: "Create account and continue" })
+    .click();
   await expect(page).toHaveURL(/\/discover$/);
-  expect(fixture.submissions).toHaveLength(1);
-  expect(fixture.submissions[0].body.adult_attested).toBe(true);
+  expect(fixture.submissions).toHaveLength(2);
+  expect(fixture.submissions[1].body.adult_attested).toBe(true);
   expect(fixture.submissions[0].body).not.toHaveProperty("email");
   expect(fixture.submissions[0].body).not.toHaveProperty("is_admin");
   expect(
@@ -202,15 +202,14 @@ test("Google login follows a safe deep link and keeps matching-email accounts se
   await page
     .getByRole("button", { name: "Continue with Google", exact: true })
     .click();
-  await expect(page.getByRole("alert")).toContainText(
-    "Sign in with your password",
-  );
+  await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(
     page.getByRole("link", {
-      name: "Sign in with your password, then connect Google in your profile",
+      name: "contact us for help",
     }),
-  ).toHaveAttribute("href", "/login?next=%2Fprofile");
-  await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+  ).toHaveAttribute("href", "mailto:raazraz621@gmail.com");
+  await expect(page.getByText(/isn’t connected to Google yet/)).toBeVisible();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
 });
 
 test("profile connects Google only with password confirmation", async ({
@@ -240,19 +239,27 @@ test("profile connects Google only with password confirmation", async ({
   );
 });
 
-test("unconfigured Google does not load third-party scripts or block passwords", async ({
+test("unconfigured Google shows a retry without exposing password or registration forms", async ({
   page,
 }) => {
   const fixture = await googleFixture(page, { disabled: true });
   await page.goto("/login");
-  await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByText(
+      "Google sign-in is temporarily unavailable. Please try again shortly.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Try again", exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Continue with Google", exact: true }),
   ).toHaveCount(0);
   expect(fixture.scriptRequests()).toBe(0);
 });
 
-test("Google script failure is retryable and normal sign-in stays available", async ({
+test("Google script failure is retryable and browsing stays available", async ({
   page,
 }) => {
   await googleFixture(page, { scriptFailure: true });
@@ -261,5 +268,77 @@ test("Google script failure is retryable and normal sign-in stays available", as
   await expect(
     page.getByRole("button", { name: "Refresh Google sign-in" }),
   ).toBeVisible();
-  await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Just looking? Explore gatherings" }),
+  ).toBeVisible();
+});
+
+test("Google-only login and onboarding reflow at mobile, tablet and desktop widths and enlarged text", async ({
+  page,
+}) => {
+  await googleFixture(page, { newAccount: true });
+  await page.goto("/login");
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(
+      page.getByRole("heading", { name: "A warm welcome." }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Email address")).toHaveCount(0);
+    await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole("navigation", { name: "Main navigation" }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("link", { name: /Forgot password|Create an account/ }),
+    ).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    if (width === 390 || width === 1440)
+      await page.screenshot({
+        path: `.local/screens/google-only-${width}.png`,
+        fullPage: true,
+      });
+  }
+  await page
+    .getByRole("button", { name: "Continue with Google", exact: true })
+    .click();
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.screenshot({
+    path: ".local/screens/google-onboarding-320.png",
+    fullPage: true,
+  });
+  await page.evaluate(() => (document.documentElement.style.fontSize = "32px"));
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  const confirm = page.getByRole("button", {
+    name: "Create account and continue",
+  });
+  const other = page.getByRole("button", {
+    name: "Use a different Google account",
+  });
+  const first = await confirm.boundingBox(),
+    second = await other.boundingBox();
+  expect(first!.height).toBeGreaterThanOrEqual(44);
+  expect(second!.y - (first!.y + first!.height)).toBeGreaterThanOrEqual(10);
+  await page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
+  await expect(page.getByRole("checkbox")).toBeVisible();
+});
+
+test("old recovery links redirect to Google-only login without forwarding recovery tokens", async ({
+  page,
+}) => {
+  await googleFixture(page);
+  await page.goto("/recovery?token=synthetic-recovery&next=%2Fprofile");
+  await expect(page).toHaveURL(/\/login\?next=%2Fprofile$/);
+  await expect(
+    page.getByRole("button", { name: "Continue with Google", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("New password")).toHaveCount(0);
 });

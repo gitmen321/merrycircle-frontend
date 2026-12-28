@@ -68,7 +68,9 @@ function loadGoogle(): Promise<Identity> {
         clearTimeout(timer);
         script.remove();
         reject(
-          new Error("Google could not load. Retry, or use email and password."),
+          new Error(
+            "Google could not load. Check your connection and try again.",
+          ),
         );
       };
       const timer = window.setTimeout(fail, 15_000);
@@ -106,6 +108,7 @@ export function GoogleSignIn({
   displayName,
   password,
   onSuccess,
+  googleOnly = false,
 }: {
   purpose?: "login" | "link";
   signup?: boolean;
@@ -113,6 +116,7 @@ export function GoogleSignIn({
   displayName?: string;
   password?: string;
   onSuccess: (value: Session) => Promise<void>;
+  googleOnly?: boolean;
 }) {
   const config = useGoogleConfig();
   const container = useRef<HTMLDivElement>(null);
@@ -138,6 +142,7 @@ export function GoogleSignIn({
     if (!config.data?.enabled || !config.data.client_id || !ready) return;
     let cancelled = false;
     let timer: number | undefined;
+    let resizeObserver: ResizeObserver | undefined;
     setLoading(true);
     setExpired(false);
     setError(null);
@@ -217,13 +222,27 @@ export function GoogleSignIn({
             void submitCredential(credential, latest.current.adult);
           },
         });
-        identity.renderButton(target, {
-          type: "standard",
-          theme: "outline",
-          size: "large",
-          text: "continue_with",
-          width: Math.min(360, Math.max(200, Math.floor(target.clientWidth))),
-        });
+        let lastWidth = 0;
+        const renderButton = () => {
+          if (cancelled || target.hidden) return;
+          const width = Math.min(
+            360,
+            Math.max(200, Math.floor(target.clientWidth)),
+          );
+          if (width === lastWidth) return;
+          lastWidth = width;
+          target.replaceChildren();
+          identity.renderButton(target, {
+            type: "standard",
+            theme: "outline",
+            size: "large",
+            text: "continue_with",
+            width,
+          });
+        };
+        renderButton();
+        resizeObserver = new ResizeObserver(renderButton);
+        resizeObserver.observe(target);
         setLoading(false);
       } catch (failure) {
         if (!cancelled) {
@@ -236,16 +255,47 @@ export function GoogleSignIn({
     return () => {
       cancelled = true;
       completeSignup.current = null;
+      resizeObserver?.disconnect();
       clearTimeout(timer);
       target.replaceChildren();
     };
   }, [config.data?.enabled, config.data?.client_id, ready, purpose, attempt]);
 
-  if (!config.data?.enabled) return null;
+  if (googleOnly && config.isPending)
+    return <Loading message="Preparing Google sign-in…" />;
+  if (googleOnly && config.error)
+    return (
+      <ErrorPanel error={config.error} retry={() => void config.refetch()} />
+    );
+  if (!config.data?.enabled)
+    return googleOnly ? (
+      <div className="google-sign-in">
+        <Notice>
+          Google sign-in is temporarily unavailable. Please try again shortly.
+        </Notice>
+        <Button
+          type="button"
+          variant="quiet"
+          onClick={() => void config.refetch()}
+        >
+          Try again
+        </Button>
+      </div>
+    ) : null;
+  const linkRequired =
+    error instanceof ApiError && error.code === "GOOGLE_LINK_REQUIRED";
+  const visibleError =
+    googleOnly &&
+    error instanceof ApiError &&
+    ["GOOGLE_UNAVAILABLE", "GOOGLE_BUSY"].includes(error.code)
+      ? new Error(
+          "Google sign-in is temporarily unavailable. Please try again shortly.",
+        )
+      : error;
   return (
     <section
       aria-label={purpose === "link" ? "Connect Google" : "Google sign-in"}
-      style={{ marginBlock: 20 }}
+      className="google-sign-in"
     >
       {signup && !adult ? (
         <p className="small muted">
@@ -269,11 +319,12 @@ export function GoogleSignIn({
           )}
           <div
             ref={container}
+            className="google-button-container"
             hidden={expired || busy || needsSignup}
             style={{ minHeight: loading ? 0 : 44 }}
           />
           {needsSignup && (
-            <div>
+            <div className="google-onboarding">
               <h2 ref={signupHeading} tabIndex={-1}>
                 One last step
               </h2>
@@ -290,25 +341,27 @@ export function GoogleSignIn({
                 />
                 I confirm I am 18 or older.
               </label>
-              <Button
-                type="button"
-                disabled={!signupAdult || busy}
-                onClick={() => {
-                  if (signupAdult) void completeSignup.current?.();
-                }}
-              >
-                {busy
-                  ? "Creating your account…"
-                  : "Create account and continue"}
-              </Button>
-              <Button
-                type="button"
-                variant="quiet"
-                disabled={busy}
-                onClick={() => setAttempt((value) => value + 1)}
-              >
-                Use a different Google account
-              </Button>
+              <div className="google-onboarding-actions">
+                <Button
+                  type="button"
+                  disabled={!signupAdult || busy}
+                  onClick={() => {
+                    if (signupAdult) void completeSignup.current?.();
+                  }}
+                >
+                  {busy
+                    ? "Creating your account…"
+                    : "Create account and continue"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="quiet"
+                  disabled={busy}
+                  onClick={() => setAttempt((value) => value + 1)}
+                >
+                  Use a different Google account
+                </Button>
+              </div>
             </div>
           )}
           {expired && !busy && (
@@ -322,13 +375,27 @@ export function GoogleSignIn({
           )}
         </>
       )}
-      {Boolean(error) && <ErrorPanel error={error} />}
-      {error instanceof ApiError && error.code === "GOOGLE_LINK_REQUIRED" && (
-        <Link className="inline-link" to="/login?next=%2Fprofile">
-          Sign in with your password, then connect Google in your profile
-        </Link>
+      {Boolean(error) && !(googleOnly && linkRequired) && (
+        <ErrorPanel error={visibleError} />
       )}
-      <p className="small muted">
+      {googleOnly && linkRequired ? (
+        <Notice>
+          This account was created with a password and isn’t connected to Google
+          yet. If you’re still signed in on another device, connect Google from
+          Profile. Otherwise,{" "}
+          <a className="inline-link" href="mailto:raazraz621@gmail.com">
+            contact us for help
+          </a>
+          .
+        </Notice>
+      ) : (
+        linkRequired && (
+          <Link className="inline-link" to="/login?next=%2Fprofile">
+            Sign in with your password, then connect Google in your profile
+          </Link>
+        )
+      )}
+      <p className="small muted google-privacy">
         <Link className="inline-link" to="/privacy">
           Privacy and Google sign-in
         </Link>

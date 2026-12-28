@@ -6,6 +6,7 @@ import { SessionProvider } from "../../shared/session";
 import { App } from "./App";
 import "../../../packages/ui/src/styles.css";
 import "./mobile.css";
+import "./user-auth.css";
 import { registerPwa } from "./pwa";
 registerPwa();
 const client = new QueryClient({

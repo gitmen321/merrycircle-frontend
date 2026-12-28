@@ -14,12 +14,12 @@ All 193 stable IDs; repeated themes are parameterized. Fixture examples are not 
 | Frame | Stable ID | Route | Role | Component | API | State contract | Scenario test |
 |---|---|---|---|---|---|---|---|
 | 1 | start | / | anonymous | Welcome | public configuration | R | welcome and anonymous navigation |
-| 2 | login | /login | anonymous | Login | POST /auth/login; GET /auth/session | M | safe login return path |
-| 3 | signup | /signup | anonymous | Registration | POST /auth/register | M | adult attestation and no admin selection |
+| 2 | login | /login | anonymous | UserAuthPage | GET /auth/google/config; POST /auth/google/challenge; POST /auth/google/login; GET /auth/session | M | Google-only login safe return path and account-link guidance |
+| 3 | signup | /signup -> /login | anonymous | UserAuthRedirect + Google onboarding | POST /auth/google/login | M | inline adult attestation no password form and no admin selection |
 | 4 | alog | admin:/login | admin | AdminLogin | POST /admin/auth/login | A | separate cookie and empty credentials |
-| 5 | reset | /recovery | account | ManualRecovery | POST /auth/recovery/complete | M | expiry single use and no email claims |
-| 6 | sent | /recovery | account | ManualRecovery | POST /auth/recovery/complete | M | expiry single use and no email claims |
-| 7 | password | /recovery | account | ManualRecovery | POST /auth/recovery/complete | M | expiry single use and no email claims |
+| 5 | reset | /recovery -> /login | account | UserAuthRedirect | GET /auth/google/config | M | password recovery UI deferred retained backend API and token-free redirect |
+| 6 | sent | /recovery -> /login | account | UserAuthRedirect | GET /auth/google/config | M | password recovery UI deferred retained backend API and token-free redirect |
+| 7 | password | /recovery -> /login | account | UserAuthRedirect | GET /auth/google/config | M | password recovery UI deferred retained backend API and token-free redirect |
 | 8 | home | /discover?theme=... | any | Discovery | GET /events | R | theme filter and real count |
 | 9 | homeN | /discover?theme=... | any | Discovery | GET /events | R | theme filter and real count |
 | 10 | homeC | /discover?theme=... | any | Discovery | GET /events | R | theme filter and real count |
