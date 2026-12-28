@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   api,
   ApiError,
@@ -14,7 +14,7 @@ import {
   Loading,
   Notice,
 } from "../../packages/ui/src";
-import { safeNext, useSession } from "./session";
+import { useSession } from "./session";
 
 type Config = components["schemas"]["GoogleConfig"];
 type Challenge = components["schemas"]["GoogleChallenge"];
@@ -114,9 +114,14 @@ export function GoogleSignIn({
   password?: string;
   onSuccess: (value: Session) => Promise<void>;
 }) {
-  const [params] = useSearchParams();
   const config = useGoogleConfig();
   const container = useRef<HTMLDivElement>(null);
+  const signupHeading = useRef<HTMLHeadingElement>(null);
+  // A short-lived continuation keeps the Google proof in memory only. It is
+  // cleared on expiry, retry, failure, successful login and unmount.
+  const completeSignup = useRef<(() => Promise<void>) | null>(null);
+  const [needsSignup, setNeedsSignup] = useState(false);
+  const [signupAdult, setSignupAdult] = useState(false);
   const latest = useRef({ adult, displayName, password, onSuccess });
   latest.current = { adult, displayName, password, onSuccess };
   const [attempt, setAttempt] = useState(0),
@@ -127,12 +132,18 @@ export function GoogleSignIn({
   const ready = (!signup || adult) && (purpose !== "link" || Boolean(password));
   const processing = useRef(false);
   useEffect(() => {
+    if (needsSignup) signupHeading.current?.focus();
+  }, [needsSignup]);
+  useEffect(() => {
     if (!config.data?.enabled || !config.data.client_id || !ready) return;
     let cancelled = false;
     let timer: number | undefined;
     setLoading(true);
     setExpired(false);
     setError(null);
+    setNeedsSignup(false);
+    setSignupAdult(false);
+    completeSignup.current = null;
     const target = container.current;
     if (!target) return;
     target.replaceChildren();
@@ -143,45 +154,67 @@ export function GoogleSignIn({
         const challenge = await issueChallenge(purpose);
         if (cancelled) return;
         timer = window.setTimeout(() => {
-          if (!processing.current) setExpired(true);
+          completeSignup.current = null;
+          if (!processing.current) {
+            setNeedsSignup(false);
+            setExpired(true);
+          }
         }, challenge.expires_in_seconds * 1000);
+        const submitCredential = async (
+          credential: string,
+          attested: boolean,
+        ) => {
+          if (cancelled || processing.current) return;
+          processing.current = true;
+          setBusy(true);
+          setError(null);
+          try {
+            const body =
+              purpose === "link"
+                ? { credential, password: latest.current.password }
+                : {
+                    credential,
+                    adult_attested: attested,
+                    display_name: latest.current.displayName || undefined,
+                  };
+            const result = await api<Session>(
+              `/auth/google/${purpose}`,
+              "POST",
+              body,
+            );
+            completeSignup.current = null;
+            if (!cancelled) await latest.current.onSuccess(result);
+          } catch (failure) {
+            if (!cancelled) {
+              if (
+                purpose === "login" &&
+                !attested &&
+                failure instanceof ApiError &&
+                failure.code === "GOOGLE_SIGNUP_REQUIRED"
+              ) {
+                completeSignup.current = () =>
+                  submitCredential(credential, true);
+                setNeedsSignup(true);
+              } else {
+                completeSignup.current = null;
+                setNeedsSignup(false);
+                setError(failure);
+                setExpired(true);
+              }
+            }
+          } finally {
+            processing.current = false;
+            if (!cancelled) setBusy(false);
+          }
+        };
         identity.initialize({
           client_id: config.data!.client_id!,
           nonce: challenge.nonce,
           auto_select: false,
           callback: ({ credential }) => {
-            if (cancelled || processing.current) return;
-            processing.current = true;
-            setBusy(true);
-            setError(null);
-            // The credential stays in this callback only, never in a query cache,
-            // URL, storage, error message or persisted mutation variables.
-            void (async () => {
-              try {
-                const body =
-                  purpose === "link"
-                    ? { credential, password: latest.current.password }
-                    : {
-                        credential,
-                        adult_attested: latest.current.adult,
-                        display_name: latest.current.displayName || undefined,
-                      };
-                const result = await api<Session>(
-                  `/auth/google/${purpose}`,
-                  "POST",
-                  body,
-                );
-                if (!cancelled) await latest.current.onSuccess(result);
-              } catch (failure) {
-                if (!cancelled) {
-                  setError(failure);
-                  setExpired(true);
-                }
-              } finally {
-                processing.current = false;
-                if (!cancelled) setBusy(false);
-              }
-            })();
+            // Never place this proof in a query cache, URL, browser storage,
+            // error message or persisted mutation variables.
+            void submitCredential(credential, latest.current.adult);
           },
         });
         identity.renderButton(target, {
@@ -202,6 +235,7 @@ export function GoogleSignIn({
     })();
     return () => {
       cancelled = true;
+      completeSignup.current = null;
       clearTimeout(timer);
       target.replaceChildren();
     };
@@ -235,9 +269,48 @@ export function GoogleSignIn({
           )}
           <div
             ref={container}
-            hidden={expired || busy}
+            hidden={expired || busy || needsSignup}
             style={{ minHeight: loading ? 0 : 44 }}
           />
+          {needsSignup && (
+            <div>
+              <h2 ref={signupHeading} tabIndex={-1}>
+                One last step
+              </h2>
+              <p>
+                Google confirmed your account. Confirm you are 18 or older to
+                join MerryCircle. No password is needed.
+              </p>
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={signupAdult}
+                  disabled={busy}
+                  onChange={(event) => setSignupAdult(event.target.checked)}
+                />
+                I confirm I am 18 or older.
+              </label>
+              <Button
+                type="button"
+                disabled={!signupAdult || busy}
+                onClick={() => {
+                  if (signupAdult) void completeSignup.current?.();
+                }}
+              >
+                {busy
+                  ? "Creating your account…"
+                  : "Create account and continue"}
+              </Button>
+              <Button
+                type="button"
+                variant="quiet"
+                disabled={busy}
+                onClick={() => setAttempt((value) => value + 1)}
+              >
+                Use a different Google account
+              </Button>
+            </div>
+          )}
           {expired && !busy && (
             <Button
               type="button"
@@ -250,14 +323,6 @@ export function GoogleSignIn({
         </>
       )}
       {Boolean(error) && <ErrorPanel error={error} />}
-      {error instanceof ApiError && error.code === "GOOGLE_SIGNUP_REQUIRED" && (
-        <Link
-          className="inline-link"
-          to={`/signup?next=${encodeURIComponent(safeNext(params.get("next"), "/discover"))}`}
-        >
-          Create your account
-        </Link>
-      )}
       {error instanceof ApiError && error.code === "GOOGLE_LINK_REQUIRED" && (
         <Link className="inline-link" to="/login?next=%2Fprofile">
           Sign in with your password, then connect Google in your profile

@@ -8,13 +8,15 @@ async function googleFixture(
     conflict?: boolean;
     disabled?: boolean;
     scriptFailure?: boolean;
+    newAccount?: boolean;
   } = {},
 ) {
   const { state } = await mockMobile(page, {
     signedIn: options.signedIn ?? false,
   });
   let linked = false,
-    scriptRequests = 0;
+    scriptRequests = 0,
+    challenges = 0;
   const submissions: Array<{ path: string; body: Record<string, unknown> }> =
     [];
   const nonce = "synthetic-server-bound-nonce-for-google-signin";
@@ -56,16 +58,28 @@ async function googleFixture(
           ? null
           : "synthetic.apps.googleusercontent.com",
       });
-    if (path === "/auth/google/challenge")
+    if (path === "/auth/google/challenge") {
+      challenges++;
       return json({
         nonce,
         expires_at: new Date(Date.now() + 300000).toISOString(),
         expires_in_seconds: 300,
       });
+    }
     if (path === "/auth/google/status")
       return json({ linked, has_password: true });
     if (path === "/auth/google/login" || path === "/auth/google/link") {
       submissions.push({ path, body: route.request().postDataJSON() });
+      if (options.newAccount && !route.request().postDataJSON().adult_attested)
+        return json(
+          {
+            error: {
+              code: "GOOGLE_SIGNUP_REQUIRED",
+              message: "Confirm you are 18 or older.",
+            },
+          },
+          409,
+        );
       if (options.conflict)
         return json(
           {
@@ -83,8 +97,72 @@ async function googleFixture(
     }
     return route.fallback();
   });
-  return { submissions, nonce, scriptRequests: () => scriptRequests };
+  return {
+    submissions,
+    nonce,
+    scriptRequests: () => scriptRequests,
+    challenges: () => challenges,
+  };
 }
+
+test("first Google login completes age confirmation on the same page without a second popup", async ({
+  page,
+}) => {
+  const fixture = await googleFixture(page, { newAccount: true });
+  await page.goto("/login?next=%2Fprofile");
+  await page
+    .getByRole("button", { name: "Continue with Google", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "One last step" }),
+  ).toBeFocused();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  const finish = page.getByRole("button", {
+    name: "Create account and continue",
+  });
+  await expect(finish).toBeDisabled();
+  expect(fixture.submissions).toHaveLength(1);
+  await page
+    .getByRole("checkbox", { name: "I confirm I am 18 or older." })
+    .check();
+  await finish.dblclick();
+  await expect(page).toHaveURL(/\/profile$/);
+  expect(fixture.submissions).toHaveLength(2);
+  expect(fixture.submissions[1].body).toMatchObject({
+    credential: fixture.submissions[0].body.credential,
+    adult_attested: true,
+  });
+  expect(fixture.challenges()).toBe(1);
+  expect(
+    await page.evaluate(
+      () => JSON.stringify(localStorage) + JSON.stringify(sessionStorage),
+    ),
+  ).not.toContain("synthetic-google-proof");
+});
+
+test("unfinished Google signup expires and requires a fresh Google challenge", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const fixture = await googleFixture(page, { newAccount: true });
+  await page.goto("/login");
+  await page
+    .getByRole("button", { name: "Continue with Google", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "One last step" }),
+  ).toBeVisible();
+  await page.clock.runFor(300_001);
+  await expect(
+    page.getByRole("heading", { name: "One last step" }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Refresh Google sign-in" }).click();
+  await expect(
+    page.getByRole("button", { name: "Continue with Google", exact: true }),
+  ).toBeVisible();
+  expect(fixture.challenges()).toBe(2);
+  expect(fixture.submissions).toHaveLength(1);
+});
 
 test("Google signup preserves adult attestation and uses the server nonce", async ({
   page,
