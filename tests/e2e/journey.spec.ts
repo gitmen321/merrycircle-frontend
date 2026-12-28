@@ -1,17 +1,13 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { userSession } from "./user-session";
 const fixtures = JSON.parse(
   readFileSync("../server/.local/demo-pilot.json", "utf8"),
 ) as { accounts: Record<string, { email: string; password: string }> };
 const origin = "http://127.0.0.1:5173";
 async function login(page: Page, account: string) {
   await page.context().clearCookies();
-  await page.goto("/login");
-  await page.getByLabel("Email address").fill(fixtures.accounts[account].email);
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill(fixtures.accounts[account].password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await userSession(page, fixtures.accounts[account]);
   await expect(
     page.getByRole("heading", { name: /There’s a seat/ }),
   ).toBeVisible();

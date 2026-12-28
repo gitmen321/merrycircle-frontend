@@ -3,10 +3,10 @@ const source=JSON.parse(readFileSync(new URL('../docs/frame-index.json',import.m
 // Stable IDs, never frame order or a wildcard fallback.
 const groups=`
 start|/|anonymous|Welcome|public configuration|R|welcome and anonymous navigation
-login|/login|anonymous|Login|POST /auth/login; GET /auth/session|M|safe login return path
-signup|/signup|anonymous|Registration|POST /auth/register|M|adult attestation and no admin selection
+login|/login|anonymous|UserAuthPage|GET /auth/google/config; POST /auth/google/challenge; POST /auth/google/login; GET /auth/session|M|Google-only login safe return path and account-link guidance
+signup|/signup -> /login|anonymous|UserAuthRedirect + Google onboarding|POST /auth/google/login|M|inline adult attestation no password form and no admin selection
 alog|admin:/login|admin|AdminLogin|POST /admin/auth/login|A|separate cookie and empty credentials
-reset sent password|/recovery|account|ManualRecovery|POST /auth/recovery/complete|M|expiry single use and no email claims
+reset sent password|/recovery -> /login|account|UserAuthRedirect|GET /auth/google/config|M|password recovery UI deferred retained backend API and token-free redirect
 home homeN homeC|/discover?theme=...|any|Discovery|GET /events|R|theme filter and real count
 filter|/discover|any|FilterDialog|GET /events|R|URL filter restoration
 xmas nye coffee|/events/:eventId|viewer|EventDetail|GET /events/:eventId|R|theme privacy and real event

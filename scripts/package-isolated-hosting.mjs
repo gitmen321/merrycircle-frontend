@@ -30,7 +30,11 @@ writeFileSync(
 );
 const headers = {
   "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "no-referrer",
+  "Referrer-Policy":
+    app === "admin" ? "no-referrer" : "strict-origin-when-cross-origin",
+  ...(app === "web"
+    ? { "Cross-Origin-Opener-Policy": "same-origin-allow-popups" }
+    : {}),
   "X-Frame-Options": "DENY",
   "Content-Security-Policy":
     "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",

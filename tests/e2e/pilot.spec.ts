@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync, mkdirSync } from "node:fs";
+import { userSession } from "./user-session";
 const data = JSON.parse(
   readFileSync("../server/.local/demo-pilot.json", "utf8"),
 ) as {
@@ -26,12 +27,10 @@ test("mobile discovery, real sign-in, simulated checkout and private pass", asyn
   await page.goto(`/events/${data.events[1]}`);
   await page.getByRole("link", { name: /Save me a seat/ }).click();
   await expect(
-    page.getByRole("heading", { name: "Welcome back" }),
+    page.getByRole("heading", { name: "A warm welcome." }),
   ).toBeVisible();
   const account = data.accounts.guest10;
-  await page.getByLabel("Email address").fill(account.email);
-  await page.getByLabel("Password", { exact: true }).fill(account.password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await userSession(page, account, `/events/${data.events[1]}/reserve`);
   await expect(
     page.getByRole("heading", { name: "Review your booking." }),
   ).toBeVisible();
@@ -79,9 +78,7 @@ test("host theme selection survives draft save and reload", async ({
 }) => {
   await page.goto("/login");
   const account = data.accounts.host1;
-  await page.getByLabel("Email address").fill(account.email);
-  await page.getByLabel("Password", { exact: true }).fill(account.password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await userSession(page, account);
   await expect(
     page.getByRole("heading", { name: /There’s a seat/ }),
   ).toBeVisible();

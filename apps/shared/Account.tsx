@@ -33,13 +33,22 @@ import {
   Notice,
 } from "../../packages/ui/src";
 import { safeNext, useAction, useSession } from "./session";
+import { GoogleAccountLink, GoogleSignIn } from "./GoogleSignIn";
+import { UserAuthPage } from "./UserAuthPage";
 
 export function AuthPage({ signup = false }: { signup?: boolean }) {
+  return adminApp ? <PasswordAuthPage signup={signup} /> : <UserAuthPage />;
+}
+
+// Retained for password authentication's future return. Only the admin app
+// currently mounts this form; the public app mounts Google-only sign-in.
+function PasswordAuthPage({ signup = false }: { signup?: boolean }) {
   // Fixed by the app's Vite configuration, so the other realm's UI is removed
   // from the production bundle rather than selected by a URL or user input.
   const admin = adminApp;
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const {
     refresh,
     session,
@@ -222,6 +231,22 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
           </Button>
         </form>
         {!admin && (
+          <GoogleSignIn
+            signup={signup}
+            adult={adult}
+            displayName={name}
+            onSuccess={async () => {
+              await queryClient.invalidateQueries({
+                predicate: (query) => query.queryKey[0] !== "session",
+              });
+              await refresh();
+              navigate(safeNext(params.get("next"), "/discover"), {
+                replace: true,
+              });
+            }}
+          />
+        )}
+        {!admin && (
           <p className="small" style={{ textAlign: "center", marginTop: 25 }}>
             {signup ? "Already a member?" : "New here?"}{" "}
             <Link
@@ -332,7 +357,9 @@ export function ProfilePage() {
       <p style={{ textAlign: "center" }}>
         {session.user?.email}
         <br />
-        <Badge>Email unverified</Badge>
+        <Badge>
+          {session.user?.email_verified ? "Email verified" : "Email unverified"}
+        </Badge>
       </p>
       <form
         onSubmit={(e) => {
@@ -352,6 +379,7 @@ export function ProfilePage() {
         {save.error && <ErrorPanel error={save.error} />}{" "}
         {save.isSuccess && <Notice tone="success">Profile saved.</Notice>}
       </form>
+      <GoogleAccountLink />
       <hr />
       <div className="list-nav">
         <Link to="/host/setup">
@@ -371,7 +399,6 @@ export function ProfilePage() {
           <Bell size={20} />
           Inbox
         </Link>
-        <Link to="/recovery">Password recovery</Link>
         <Link to="/install">
           <Download size={20} />
           Install MerryCircle
@@ -411,6 +438,11 @@ export function AboutPage() {
       </Notice>
       <h2>Made with care</h2>
       <p>
+        <Link className="inline-link" to="/privacy">
+          Privacy and Google sign-in
+        </Link>
+      </p>
+      <p>
         Developer contact
         <br />
         <a className="inline-link" href="mailto:raazraz621@gmail.com">
@@ -421,6 +453,59 @@ export function AboutPage() {
         The curated photographs illustrate fictional gatherings. They do not
         identify hosts or actual attendees. DM Sans and Fraunces are used under
         the SIL Open Font License.
+      </p>
+    </main>
+  );
+}
+
+export function PrivacyPage() {
+  return (
+    <main className="container reading" tabIndex={-1}>
+      <Back to="/about" />
+      <Brand />
+      <h1>Privacy at MerryCircle</h1>
+      <p>
+        MerryCircle uses account information to help you attend or host
+        gatherings, manage bookings and deliver your in-app updates. Optional
+        gift interests and private addresses are restricted to the people
+        authorized to see them.
+      </p>
+      <h2>When you choose Google</h2>
+      <p>
+        Google sign-in shares an account identifier, email address and profile
+        name with our backend. We store the identifier to recognize your
+        account. We do not request Gmail, contacts, calendars or Google Drive
+        access, and we do not receive your Google password.
+      </p>
+      <p>
+        When enabled, Google’s sign-in script loads on user sign-in, signup and
+        account-linking screens. Google handles its own sign-in experience.
+        Existing password accounts require password confirmation before
+        connecting Google.
+      </p>
+      <h2>Your MerryCircle session</h2>
+      <p>
+        We use a secure session cookie to keep you signed in for up to seven
+        days. Google’s identity token is checked during sign-in and is not
+        stored in browser local storage or used as your MerryCircle API session.
+        Signing out ends the current MerryCircle session.
+      </p>
+      <h2>Storage and requests</h2>
+      <p>
+        Our custom backend runs on Render, the web apps on Vercel, account and
+        event records in Supabase PostgreSQL, and uploaded covers in Cloudinary.
+        Some public discovery results are cached in Redis. Private
+        authentication responses and gift results are not placed in shared
+        caches.
+      </p>
+      <p>
+        Manage Google’s third-party access in your Google Account settings. That
+        is separate from signing out of MerryCircle. For questions or
+        account/data requests, contact{" "}
+        <a className="inline-link" href="mailto:raazraz621@gmail.com">
+          raazraz621@gmail.com
+        </a>
+        .
       </p>
     </main>
   );

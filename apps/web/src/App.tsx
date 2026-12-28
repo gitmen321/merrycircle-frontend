@@ -39,11 +39,12 @@ import {
 } from "../../../packages/ui/src";
 import {
   AboutPage,
+  PrivacyPage,
   AuthPage,
   InboxPage,
   ProfilePage,
-  RecoveryPage,
 } from "../../shared/Account";
+import { UserAuthRedirect } from "../../shared/UserAuthPage";
 import { NavigationEffects, Protected, useSession } from "../../shared/session";
 import { EventPage, InvitationPage, ReportPage } from "./Events";
 import { BookingPage, BookingsPage, ReservePage } from "./Bookings";
@@ -65,8 +66,11 @@ export function App() {
   const { session } = useSession();
   const host = useAppMode();
   const landing = location.pathname === "/";
+  const authScreen =
+    ["/login", "/signup"].includes(location.pathname) ||
+    location.pathname.startsWith("/recovery");
   return (
-    <div className="app-shell">
+    <div className={`app-shell${authScreen ? " user-auth-shell" : ""}`}>
       <SkipLink />
       <NavigationEffects />
       {!landing && (
@@ -84,8 +88,11 @@ export function App() {
                 </Link>
               </>
             ) : (
-              <Link to="/login" className="button quiet">
-                Sign in
+              <Link
+                to={location.pathname === "/login" ? "/discover" : "/login"}
+                className="button quiet"
+              >
+                {location.pathname === "/login" ? "Explore" : "Sign in"}
               </Link>
             )}
           </div>
@@ -96,9 +103,10 @@ export function App() {
         <Route path="/" element={<Welcome />} />
         <Route path="/discover" element={<Discovery />} />
         <Route path="/login" element={<AuthPage />} />
-        <Route path="/signup" element={<AuthPage signup />} />
-        <Route path="/recovery/*" element={<RecoveryPage />} />
+        <Route path="/signup" element={<UserAuthRedirect />} />
+        <Route path="/recovery/*" element={<UserAuthRedirect />} />
         <Route path="/about" element={<AboutPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/install" element={<InstallPage />} />
         <Route path="/events/:eventId" element={<EventPage />} />
         <Route
@@ -239,7 +247,7 @@ export function App() {
           }
         />
       </Routes>
-      {!landing && (
+      {!landing && !authScreen && (
         <nav
           className="bottom-nav"
           aria-label={host ? "Organizer navigation" : "Main navigation"}
@@ -331,9 +339,9 @@ function Welcome() {
             </span>
           </div>
           <p className="small" style={{ marginTop: 24 }}>
-            New here?{" "}
-            <Link to="/signup" style={{ textDecoration: "underline" }}>
-              Create an account
+            Your circle starts here.{" "}
+            <Link to="/login" style={{ textDecoration: "underline" }}>
+              Continue with Google
             </Link>
           </p>
         </div>

@@ -112,6 +112,8 @@ export async function mockMobile(
       pending_invitation: false,
     });
     if (path === "/auth/session") return json(route, session());
+    if (path === "/auth/google/config")
+      return json(route, { enabled: false, client_id: null });
     if (path === "/auth/login") {
       state.signedIn = true;
       return json(route, session());

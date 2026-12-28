@@ -17,6 +17,18 @@ if (admin) {
   assert.equal(route("/api/v1/me").status, 404);
   assert.match(route("/api/v1/admin/auth/login").dest, /^https:\/\//);
   assert.equal(existsSync(resolve(root, "static/sw.js")), false);
+  const scripts = readdirSync(resolve(root, "static/assets")).filter((file) =>
+    file.endsWith(".js"),
+  );
+  assert(
+    scripts.every(
+      (file) =>
+        !readFileSync(resolve(root, "static/assets", file), "utf8").includes(
+          "accounts.google.com/gsi/client",
+        ),
+    ),
+    "Admin bundle must not contain Google sign-in",
+  );
   assert.match(
     readFileSync(resolve(root, "static/index.html"), "utf8"),
     /Administration/,
