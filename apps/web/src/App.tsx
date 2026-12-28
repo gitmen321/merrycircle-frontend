@@ -39,6 +39,7 @@ import {
 } from "../../../packages/ui/src";
 import {
   AboutPage,
+  PrivacyPage,
   AuthPage,
   InboxPage,
   ProfilePage,
@@ -99,6 +100,7 @@ export function App() {
         <Route path="/signup" element={<AuthPage signup />} />
         <Route path="/recovery/*" element={<RecoveryPage />} />
         <Route path="/about" element={<AboutPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/install" element={<InstallPage />} />
         <Route path="/events/:eventId" element={<EventPage />} />
         <Route

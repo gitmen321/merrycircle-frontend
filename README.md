@@ -1,5 +1,7 @@
 # MerryCircle frontend
 
+User Google sign-in is optional and configured by the backend's public `/api/v1/auth/google/config` response. Add GOOGLE_CLIENT_ID in the backend only, after migration 0006. No additional Vercel Google variable or client secret is needed. See the server repository's `docs/GOOGLE_SIGNIN.md` for Console origins, safe linking and rollout. Admin sign-in remains password plus MFA.
+
 Part 2 uses cursor navigation for discovery, hosting, plans, inbox, attendees, and admin lists.
 Deploy the matching backend first; it must return `has_more` for `pagination=cursor`. Lists show the
 number displayed; exact totals are not downloaded on every page. Previous/Next/First results work

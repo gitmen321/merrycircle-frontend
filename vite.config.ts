@@ -8,6 +8,10 @@ export default defineConfig({
   cacheDir: "../../node_modules/.vite-web",
   plugins: [react(), tailwind()],
   server: {
+    headers: {
+      "Referrer-Policy": "no-referrer-when-downgrade",
+      "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+    },
     host: "127.0.0.1",
     port: 5173,
     strictPort: true,
