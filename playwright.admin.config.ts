@@ -7,7 +7,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   retries: 0,
   use: {
-    baseURL: "http://127.0.0.1:5174/admin/",
+    baseURL: "http://127.0.0.1:5174/",
     channel: "chrome",
     trace: "off",
     screenshot: "only-on-failure",
@@ -15,7 +15,7 @@ export default defineConfig({
   },
   webServer: {
     command: "npm run dev:admin",
-    url: "http://127.0.0.1:5174/admin/",
+    url: "http://127.0.0.1:5174/",
     reuseExistingServer: !process.env.CI,
   },
 });

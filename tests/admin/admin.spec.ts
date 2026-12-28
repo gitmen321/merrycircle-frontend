@@ -10,7 +10,7 @@ test("admin sign-in reflows from phone to large desktop without a sidebar-sized 
   await mockAdmin(page, { signedIn: false });
   for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/admin/login");
+    await page.goto("/login");
     await expect(
       page.getByRole("heading", { name: "Admin sign in" }),
     ).toBeVisible();
@@ -31,28 +31,25 @@ test("admin sign-in reflows from phone to large desktop without a sidebar-sized 
   }
 });
 
-test("admin recovery uses a full-width form, keeps errors readable and returns to sign-in", async ({
+test("admin recovery cannot use the user password-reset flow", async ({
   page,
 }) => {
-  await mockAdmin(page, { signedIn: false });
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/admin/recovery");
+  const { state } = await mockAdmin(page, { signedIn: false });
+  await page.goto("/recovery");
   await expect(
-    page.getByRole("heading", { name: "Let’s get you back in." }),
+    page.getByRole("heading", { name: "Administrator recovery" }),
   ).toBeVisible();
-  await page.getByLabel("Recovery code").fill("invalid-code");
-  await page
-    .getByLabel("New password", { exact: true })
-    .fill("synthetic-new-password");
-  await page.getByLabel("Confirm password").fill("synthetic-new-password");
-  await page.getByRole("button", { name: "Update password" }).click();
-  await expect(page.getByRole("alert")).toContainText("invalid or expired");
-  await page.getByLabel("Recovery code").fill("synthetic-code");
-  await page.getByRole("button", { name: "Update password" }).click();
   await expect(
-    page.getByText("Password updated.", { exact: false }),
+    page.getByText(
+      "User password recovery cannot reset administrator access.",
+      { exact: false },
+    ),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Sign in again" }).click();
+  await expect(page.getByLabel("New password", { exact: true })).toHaveCount(0);
+  expect(
+    state.requests.some((path) => path.includes("/auth/recovery/complete")),
+  ).toBe(false);
+  await page.getByRole("link", { name: "Back to admin sign in" }).click();
   await expect(
     page.getByRole("heading", { name: "Admin sign in" }),
   ).toBeVisible();
@@ -62,8 +59,9 @@ test("sign-in preserves values on error, succeeds and signs out", async ({
   page,
 }) => {
   const { state } = await mockAdmin(page, { signedIn: false });
-  await page.goto("/admin/login");
+  await page.goto("/login");
   await page.getByLabel("Email address").fill("admin@example.test");
+  await page.getByLabel("Authenticator code").fill("123456");
   await page.getByLabel("Password", { exact: true }).fill("wrong-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
@@ -72,6 +70,7 @@ test("sign-in preserves values on error, succeeds and signs out", async ({
   await expect(page.getByLabel("Email address")).toHaveValue(
     "admin@example.test",
   );
+  await page.getByLabel("Authenticator code").fill("123456");
   await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(
@@ -88,7 +87,7 @@ test("organizer search keeps focus, debounces and finds names beyond the first p
   page,
 }) => {
   const { state } = await mockAdmin(page, { slow: 150, pageSize: 10 });
-  await page.goto("/admin/organizers");
+  await page.goto("/organizers");
   const search = page.getByRole("searchbox", { name: "Search" });
   await expect(
     page.getByText("10 records shown", { exact: true }),
@@ -118,11 +117,32 @@ test("organizer search keeps focus, debounces and finds names beyond the first p
   await expect(search).toBeFocused();
 });
 
+test("admin requires a second factor and can explicitly use a recovery code", async ({ page }) => {
+  const { state } = await mockAdmin(page, { signedIn: false });
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill("admin@example.test");
+  await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  expect(state.loginInputs).toHaveLength(0);
+  await page.getByLabel("Authenticator code").fill("000000");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.getByRole("button", { name: "Use a recovery code", exact: true }).click();
+  await expect(page.getByLabel("Admin recovery code")).toHaveValue("");
+  await page.getByLabel("Admin recovery code").fill("synthetic-admin-recovery-code");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "A view of the circle." })).toBeVisible();
+  expect(state.loginInputs).toHaveLength(2);
+  expect(state.loginInputs[0]).toHaveProperty("otp_code", "000000");
+  expect(state.loginInputs[1]).toHaveProperty("recovery_code", "synthetic-admin-recovery-code");
+  expect(state.loginInputs[1]).not.toHaveProperty("otp_code");
+});
+
 test("review names, readable dates and list filters survive inspection and Back", async ({
   page,
 }) => {
   await mockAdmin(page);
-  await page.goto("/admin/reviews");
+  await page.goto("/reviews");
   await expect(
     page.getByRole("columnheader", { name: "Name", exact: true }),
   ).toBeVisible();
@@ -164,7 +184,7 @@ test("admin review confirmation requires a reason and submits once", async ({
   page,
 }) => {
   const { state } = await mockAdmin(page);
-  await page.goto("/admin/reviews/review-pending");
+  await page.goto("/reviews/review-pending");
   await page.getByRole("button", { name: "Approve demo profile" }).click();
   const dialog = page.getByRole("dialog");
   await expect(
@@ -207,7 +227,7 @@ test("all admin sections render on desktop and phone, including readable booking
       ["audit", "Audit history"],
       ["jobs", "Operations"],
     ]) {
-      await page.goto(`/admin/${path}`);
+      await page.goto(`/${path}`);
       await expect(
         page.getByRole("heading", { name: heading, exact: true }),
       ).toBeVisible();
@@ -240,7 +260,7 @@ test("mobile review cards include names and admin menu/sign-out work", async ({
 }) => {
   await mockAdmin(page);
   await page.setViewportSize({ width: 320, height: 844 });
-  await page.goto("/admin/reviews");
+  await page.goto("/reviews");
   await expect(
     page
       .locator(".admin-mobile-list")
@@ -261,7 +281,7 @@ test("directory errors are retryable without losing the filter or focus", async 
   page,
 }) => {
   const { state } = await mockAdmin(page, { failDirectory: "users" });
-  await page.goto("/admin/users?search=Synthetic");
+  await page.goto("/users?search=Synthetic");
   await expect(page.getByRole("alert")).toContainText("Please retry shortly.");
   state.failed = false;
   await page.getByRole("button", { name: "Try again" }).click();
@@ -277,7 +297,7 @@ test("pagination, sort and browser Back retain the correct filters", async ({
   page,
 }) => {
   await mockAdmin(page);
-  await page.goto("/admin/organizers");
+  await page.goto("/organizers");
   await expect(
     page.getByRole("button", { name: "Previous", exact: true }),
   ).toBeDisabled();
@@ -300,7 +320,7 @@ test("ordinary accounts cannot reach admin data or actions", async ({
   page,
 }) => {
   const { state } = await mockAdmin(page, { ordinary: true });
-  await page.goto("/admin/reviews");
+  await page.goto("/reviews");
   await expect(page.getByRole("alert")).toContainText(
     "Administrator access is required.",
   );
@@ -316,11 +336,12 @@ test("expired session returns through sign-in to the selected admin view", async
   page,
 }) => {
   await mockAdmin(page, { signedIn: false });
-  await page.goto("/admin/reviews?status=PENDING");
+  await page.goto("/reviews?status=PENDING");
   await expect(
     page.getByRole("heading", { name: "Admin sign in" }),
   ).toBeVisible();
   await page.getByLabel("Email address").fill("admin@example.test");
+  await page.getByLabel("Authenticator code").fill("123456");
   await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(
@@ -335,7 +356,7 @@ test("admin account details, report resolution and moderation dialogs use the se
   page,
 }) => {
   const { state } = await mockAdmin(page);
-  await page.goto("/admin/users/user-fixture");
+  await page.goto("/users/user-fixture");
   await expect(
     page.getByText("participant@example.test", { exact: true }),
   ).toBeVisible();
@@ -353,7 +374,7 @@ test("admin account details, report resolution and moderation dialogs use the se
   await expect(
     page.getByRole("button", { name: "Restore access" }),
   ).toBeVisible();
-  await page.goto("/admin/reports/report-fixture");
+  await page.goto("/reports/report-fixture");
   await page.getByRole("button", { name: "Resolve report" }).click();
   await page
     .getByRole("dialog")
@@ -374,7 +395,7 @@ test("admin keyboard entry, 200 percent text, reduced motion and invalid date ra
   page,
 }) => {
   await mockAdmin(page, { signedIn: false });
-  await page.goto("/admin/login");
+  await page.goto("/login");
   await expect(
     page.getByRole("heading", { name: "Admin sign in" }),
   ).toBeVisible();
@@ -399,6 +420,7 @@ test("admin keyboard entry, 200 percent text, reduced motion and invalid date ra
   }
   await page.emulateMedia({ forcedColors: "none" });
   await page.getByLabel("Email address").fill("admin@example.test");
+  await page.getByLabel("Authenticator code").fill("123456");
   await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(

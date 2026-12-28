@@ -8,7 +8,7 @@
     "dev": "vite --config vite.config.ts --bypass-lock",
     "dev:admin": "vite --config vite.admin.config.ts --bypass-lock",
     "build": "vite build --config vite.config.ts && vite build --config vite.admin.config.ts",
-    "build:hosting": "npm run build && node scripts/package-hosting.mjs",
+    "build:hosting": "node scripts/build-hosting.mjs",
     "build:admin": "vite build --config vite.admin.config.ts",
     "build:web": "vite build --config vite.config.ts",
     "typecheck": "tsc --noEmit",

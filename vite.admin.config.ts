@@ -5,7 +5,8 @@ export default defineConfig({
   root: "apps/admin",
   publicDir: "../../public",
   cacheDir: "../../node_modules/.vite-admin",
-  base: "/admin/",
+  base: "/",
+  define: { "import.meta.env.VITE_APP_KIND": JSON.stringify("admin") },
   plugins: [react(), tailwind()],
   server: {
     host: "127.0.0.1",

@@ -45,7 +45,7 @@ import {
   Notice,
   ThemeScope,
 } from "../../../packages/ui/src";
-import { AuthPage, RecoveryPage } from "../../shared/Account";
+import { AuthPage } from "../../shared/Account";
 import { Protected, useAction, useSession } from "../../shared/session";
 import { AdminNavigationEffects } from "./NavigationEffects";
 import { useDirectoryFilters } from "./useDirectoryFilters";
@@ -88,7 +88,7 @@ export function AdminApp() {
   const queryClient = useQueryClient(),
     navigate = useNavigate();
   const location = useLocation();
-  const logout = useAction("/auth/logout", "POST", async () => {
+  const logout = useAction("/admin/auth/logout", "POST", async () => {
     queryClient.clear();
     await refresh();
     navigate("/login");
@@ -129,8 +129,22 @@ export function AdminApp() {
           </div>
         )}
         <Routes>
-          <Route path="/login" element={<AuthPage admin />} />
-          <Route path="/recovery/*" element={<RecoveryPage />} />
+          <Route path="/login" element={<AuthPage />} />
+          <Route
+            path="/recovery/*"
+            element={
+              <main className="container narrow">
+                <h1>Administrator recovery</h1>
+                <p>
+                  Use a saved recovery code with your password on the sign-in
+                  page. If you lost both your authenticator and recovery codes,
+                  recovery requires the server operator. User password recovery
+                  cannot reset administrator access.
+                </p>
+                <Link to="/login">Back to admin sign in</Link>
+              </main>
+            }
+          />
           <Route
             path="/"
             element={

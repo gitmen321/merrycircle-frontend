@@ -31,7 +31,7 @@ export class ApiError extends Error {
     super(message);
   }
 }
-const admin = location.pathname.startsWith("/admin");
+export const adminApp = import.meta.env.VITE_APP_KIND === "admin";
 let csrf = "";
 export async function api<T>(
   path: string,
@@ -40,9 +40,7 @@ export async function api<T>(
   key?: string,
   signal?: AbortSignal,
 ): Promise<T> {
-  const headers: Record<string, string> = {
-    "X-MerryCircle-App": admin ? "admin" : "web",
-  };
+  const headers: Record<string, string> = {};
   if (method !== "GET") {
     headers["X-CSRF-Token"] = csrf;
     if (data !== undefined) headers["Content-Type"] = "application/json";
@@ -94,4 +92,5 @@ export async function api<T>(
   if (body?.csrf_token) csrf = body.csrf_token;
   return body as T;
 }
-export const getSession = () => api<Session>("/auth/session");
+export const getSession = () =>
+  api<Session>(adminApp ? "/admin/auth/session" : "/auth/session");
