@@ -1,9 +1,12 @@
 import { test, expect } from "@playwright/test";
 import { gathering, mockMobile } from "./fixtures";
 
-test("discovery uses cursors, restores Back, clears filters and recovers expired links", async ({
+test("discovery appends cursor pages, restores Back, resets filters and recovers expired links", async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "IntersectionObserver", { value: undefined });
+  });
   await mockMobile(page);
   const requests: URL[] = [];
   await page.route("**/api/v1/events?**", async (route) => {
@@ -23,7 +26,11 @@ test("discovery uses cursors, restores Back, clears filters and recovers expired
     return route.fulfill({
       json: {
         items: [
-          { ...gathering(), title: second ? "Second circle" : "First circle" },
+          {
+            ...gathering(),
+            id: second ? "second-event" : "synthetic-event",
+            title: second ? "Second circle" : "First circle",
+          },
         ],
         has_more: !second,
         next_cursor: second ? null : "synthetic-next",
@@ -33,17 +40,18 @@ test("discovery uses cursors, restores Back, clears filters and recovers expired
   });
   await page.goto("/discover");
   await expect(page.getByText("First circle", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("button", { name: "Load more gatherings" }).click();
   await expect(page.getByText("Second circle", { exact: true })).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Next", exact: true }),
-  ).toBeDisabled();
-  await page.goBack();
   await expect(page.getByText("First circle", { exact: true })).toBeVisible();
-  await page.goForward();
+  await expect(
+    page.getByRole("button", { name: "Load more gatherings" }),
+  ).toHaveCount(0);
+  await page.locator('.event-card a[href="/events/synthetic-event"]').click();
+  await expect(page).toHaveURL(/\/events\/synthetic-event$/);
+  await page.goBack();
   await expect(page.getByText("Second circle", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Christmas", exact: true }).click();
-  await expect(page).not.toHaveURL(/cursor=/);
+  await expect(page.getByText("Second circle", { exact: true })).toHaveCount(0);
   expect(
     requests.every(
       (url) =>

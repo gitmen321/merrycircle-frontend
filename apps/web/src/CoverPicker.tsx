@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
+import { prepareCover, validateCover } from "./coverPreparation";
 import { api, ApiError } from "../../../packages/api-client/src/client";
 import type { components } from "../../../packages/api-client/src/schema";
 import {
@@ -86,6 +87,7 @@ export function CoverPicker({
   const [preview, setPreview] = useState("");
   const [busy, setBusy] = useState(false);
   const [phase, setPhase] = useState("");
+  const [preparing, setPreparing] = useState(false);
   const [percent, setPercent] = useState(0);
   const [error, setError] = useState<unknown>(null);
   const [latest, setLatest] = useState<UploadedCover>();
@@ -108,8 +110,8 @@ export function CoverPicker({
     [preview],
   );
 
-  async function choose(file: File | undefined) {
-    if (!file) return;
+  async function choose(source: File | undefined) {
+    if (!source || busy) return;
     const generation = ++selection.current;
     setError(null);
     setPhase("");
@@ -118,42 +120,47 @@ export function CoverPicker({
     intent.current = null;
     attempted.current = false;
     key.current = crypto.randomUUID();
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setError(
-        new Error(
-          "Choose a JPEG, PNG or WebP photo. Convert HEIC photos to JPEG first.",
-        ),
+    try {
+      validateCover(source);
+    } catch (error) {
+      setError(error);
+      return;
+    }
+    const abort = new AbortController();
+    controller.current = abort;
+    setBusy(true);
+    setPreparing(true);
+    onBusy(true);
+    setPercent(0);
+    setPhase("Preparing your photo...");
+    try {
+      const prepared = await prepareCover(source, abort.signal);
+      if (generation !== selection.current || abort.signal.aborted) return;
+      setFile(prepared);
+      setPreview(URL.createObjectURL(prepared));
+      const saved = Math.round((1 - prepared.size / source.size) * 100);
+      setPhase(
+        saved > 0
+          ? `Photo ready. ${saved}% smaller for upload. Your original stays on your device.`
+          : "Photo ready to upload. Your original stays on your device.",
       );
-      return;
+    } catch (error) {
+      if (generation !== selection.current) return;
+      if (abort.signal.aborted)
+        setPhase(
+          "Photo preparation cancelled. Your previous cover is still selected.",
+        );
+      else {
+        setError(error);
+        setPhase("");
+      }
+    } finally {
+      if (generation === selection.current) {
+        setBusy(false);
+        setPreparing(false);
+        onBusy(false);
+      }
     }
-    if (!file.size || file.size > 8 * 1024 * 1024) {
-      setError(new Error("Choose a photo up to 8 MB."));
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    const image = new Image();
-    image.onload = () => {
-      if (generation !== selection.current) {
-        URL.revokeObjectURL(url);
-        return;
-      }
-      if (image.naturalWidth * image.naturalHeight > 25_000_000) {
-        URL.revokeObjectURL(url);
-        setError(new Error("Choose a photo up to 25 megapixels."));
-        return;
-      }
-      setFile(file);
-      setPreview(url);
-    };
-    image.onerror = () => {
-      if (generation !== selection.current) {
-        URL.revokeObjectURL(url);
-        return;
-      }
-      URL.revokeObjectURL(url);
-      setError(new Error("We couldn’t read that photo. Choose another image."));
-    };
-    image.src = url;
   }
   async function upload() {
     if (!file || busy) return;
@@ -254,7 +261,14 @@ export function CoverPicker({
             aria-pressed={selected === `photo${i}`}
             onClick={() => onSelect(`photo${i}`)}
           >
-            <img src={src} alt="" loading="lazy" />
+            <img
+              src={src}
+              alt=""
+              loading="lazy"
+              width={800}
+              height={533}
+              decoding="async"
+            />
           </button>
         ))}
         {own && (
@@ -299,18 +313,18 @@ export function CoverPicker({
             <Upload size={18} />
             {attempted.current ? "Retry photo upload" : "Upload this photo"}
           </Button>
-          {busy && (
-            <Button
-              type="button"
-              variant="quiet"
-              onClick={() => controller.current?.abort()}
-            >
-              Cancel upload
-            </Button>
-          )}
         </div>
       )}
       {busy && (
+        <Button
+          type="button"
+          variant="quiet"
+          onClick={() => controller.current?.abort()}
+        >
+          {preparing ? "Cancel preparation" : "Cancel upload"}
+        </Button>
+      )}
+      {busy && !preparing && (
         <progress
           max="100"
           value={percent}

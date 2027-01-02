@@ -143,6 +143,17 @@ test("invalid device files are rejected before upload authorization", async ({
     buffer: Buffer.alloc(9 * 1024 * 1024),
   });
   await expect(page.getByRole("alert")).toContainText("up to 8 MB");
+  const png = Buffer.alloc(24);
+  Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(png);
+  png.write("IHDR", 12);
+  png.writeUInt32BE(6000, 16);
+  png.writeUInt32BE(6000, 20);
+  await picker.setInputFiles({
+    name: "huge-dimensions.png",
+    mimeType: "image/png",
+    buffer: png,
+  });
+  await expect(page.getByRole("alert")).toContainText("25 megapixels");
   expect(state.intents).toBe(0);
   expect(state.uploads).toBe(0);
 });

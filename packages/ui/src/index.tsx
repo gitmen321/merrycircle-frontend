@@ -316,6 +316,7 @@ export function Dialog({
 export function EventPhoto({
   event,
   loading = "eager",
+  priority = false,
 }: {
   event: Pick<
     Event,
@@ -327,6 +328,7 @@ export function EventPhoto({
     | "cover_srcset"
   >;
   loading?: "lazy" | "eager";
+  priority?: boolean;
 }) {
   const index = /^photo[0-3]$/.test(event.cover_asset_id)
     ? Number(event.cover_asset_id.slice(-1))
@@ -335,6 +337,9 @@ export function EventPhoto({
     <img
       className="event-photo"
       loading={loading}
+      fetchPriority={priority ? "high" : "auto"}
+      width={1200}
+      height={800}
       decoding="async"
       src={event.cover_url || photos[index]}
       srcSet={
@@ -359,12 +364,24 @@ export function EventPhoto({
     />
   );
 }
-export function EventCard({ event, to }: { event: Event; to?: string }) {
+export function EventCard({
+  event,
+  to,
+  priority = false,
+}: {
+  event: Event;
+  to?: string;
+  priority?: boolean;
+}) {
   return (
     <ThemeScope theme={event.theme} className="event-card">
       <Link to={to || `/events/${event.id}`}>
         <div className="card-photo">
-          <EventPhoto event={event} loading="lazy" />
+          <EventPhoto
+            event={event}
+            loading={priority ? "eager" : "lazy"}
+            priority={priority}
+          />
           <span className="date-stamp">
             {event.starts_at
               ? new Intl.DateTimeFormat("en-IN", {

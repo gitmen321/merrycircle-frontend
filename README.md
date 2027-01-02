@@ -6,10 +6,12 @@
 
 The user app currently shows Google-only sign-in, configured by the backend's public `/api/v1/auth/google/config` response. Password registration and recovery screens are hidden; their backend APIs and saved credentials remain intact. Add GOOGLE_CLIENT_ID in the backend only, after migration 0006. No additional Vercel Google variable or client secret is needed. See [Google-only UI and existing-account guidance](docs/GOOGLE_ONLY_UI.md) and the server repository's `docs/GOOGLE_SIGNIN.md` for Console origins, safe linking and rollout. Admin sign-in remains password plus MFA.
 
-Part 2 uses cursor navigation for discovery, hosting, plans, inbox, attendees, and admin lists.
-Deploy the matching backend first; it must return `has_more` for `pagination=cursor`. Lists show the
-number displayed; exact totals are not downloaded on every page. Previous/Next/First results work
-with Back/Forward, and changing filters clears the cursor. No Redis changes are included.
+Guest discovery now loads cursor pages as you scroll, with an accessible Load more fallback and
+virtual rows for long feeds. Hosting, plans, inbox, attendees and admin lists retain their cursor
+Previous/Next controls. Cover uploads are prepared in the browser before the existing Cloudinary
+upload and verification flow. Host, booking, gift and account routes load separately.
+See [Frontend performance Part 1](docs/FRONTEND_PERFORMANCE_PART1.md) for the implementation,
+measurements, limits and manual checks. No backend, AWS or hosting migration is required for this update.
 
 Current checkout: `C:\Users\Lenovo\projects\event_organizer\merrycircle-frontend`, alongside `server`.
 The backend [Part 2 guide](https://github.com/gitmen321/merrycircle-server/blob/main/docs/PERFORMANCE_PART2.md)

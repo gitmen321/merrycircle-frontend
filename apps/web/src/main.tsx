@@ -8,6 +8,7 @@ import "../../../packages/ui/src/styles.css";
 import "./mobile.css";
 import "./user-auth.css";
 import { registerPwa } from "./pwa";
+import "./installPrompt";
 registerPwa();
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 20_000 } },

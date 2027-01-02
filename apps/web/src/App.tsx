@@ -1,13 +1,5 @@
-import { CursorControls, useCursorPage } from "../../shared/pagination";
-import { useState } from "react";
-import {
-  Link,
-  NavLink,
-  Route,
-  Routes,
-  useLocation,
-  useSearchParams,
-} from "react-router-dom";
+import { useEffect, Component, lazy, Suspense, type ReactNode } from "react";
+import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   ArrowRight,
   Bell,
@@ -16,50 +8,140 @@ import {
   Gift,
   MapPin,
   Plus,
-  RefreshCw,
-  SlidersHorizontal,
   Ticket,
   UserRound,
 } from "lucide-react";
 import {
-  type Event,
-  type Theme,
-} from "../../../packages/api-client/src/client";
-import {
   Brand,
   SkipLink,
-  Button,
-  Dialog,
   Empty,
-  ErrorPanel,
-  EventCard,
-  Field,
   Loading,
   photos,
+  curatedPhoto,
 } from "../../../packages/ui/src";
-import {
-  AboutPage,
-  PrivacyPage,
-  AuthPage,
-  InboxPage,
-  ProfilePage,
-} from "../../shared/Account";
-import { UserAuthRedirect } from "../../shared/UserAuthPage";
 import { NavigationEffects, Protected, useSession } from "../../shared/session";
-import { EventPage, InvitationPage, ReportPage } from "./Events";
-import { BookingPage, BookingsPage, ReservePage } from "./Bookings";
-import { GiftsPage } from "./Gifts";
-import {
-  HostDashboard,
-  HostSetup,
-  HostReview,
-  OrganizationPage,
-  Wizard,
-} from "./Hosting";
-import { ManagePage } from "./Manage";
 import { ModeSwitch, useAppMode } from "./ModeSwitch";
-import { PullToRefresh } from "./PullToRefresh";
-import { InstallPage } from "./Install";
+import { Discovery } from "./Discovery";
+
+const AuthPage = lazy(() =>
+  import("../../shared/UserAuthPage").then((m) => ({
+    default: m.UserAuthPage,
+  })),
+);
+const UserAuthRedirect = lazy(() =>
+  import("../../shared/UserAuthPage").then((m) => ({
+    default: m.UserAuthRedirect,
+  })),
+);
+const AboutPage = lazy(() =>
+  import("../../shared/Account").then((m) => ({ default: m.AboutPage })),
+);
+const PrivacyPage = lazy(() =>
+  import("../../shared/Account").then((m) => ({ default: m.PrivacyPage })),
+);
+const ProfilePage = lazy(() =>
+  import("../../shared/Account").then((m) => ({ default: m.ProfilePage })),
+);
+const InboxPage = lazy(() =>
+  import("../../shared/Account").then((m) => ({ default: m.InboxPage })),
+);
+const InstallPage = lazy(() =>
+  import("./Install").then((m) => ({ default: m.InstallPage })),
+);
+const EventPage = lazy(() =>
+  import("./Events").then((m) => ({ default: m.EventPage })),
+);
+const InvitationPage = lazy(() =>
+  import("./Events").then((m) => ({ default: m.InvitationPage })),
+);
+const ReportPage = lazy(() =>
+  import("./Events").then((m) => ({ default: m.ReportPage })),
+);
+const BookingPage = lazy(() =>
+  import("./Bookings").then((m) => ({ default: m.BookingPage })),
+);
+const BookingsPage = lazy(() =>
+  import("./Bookings").then((m) => ({ default: m.BookingsPage })),
+);
+const ReservePage = lazy(() =>
+  import("./Bookings").then((m) => ({ default: m.ReservePage })),
+);
+const GiftsPage = lazy(() =>
+  import("./Gifts").then((m) => ({ default: m.GiftsPage })),
+);
+const HostDashboard = lazy(() =>
+  import("./Hosting").then((m) => ({ default: m.HostDashboard })),
+);
+const HostSetup = lazy(() =>
+  import("./Hosting").then((m) => ({ default: m.HostSetup })),
+);
+const HostReview = lazy(() =>
+  import("./Hosting").then((m) => ({ default: m.HostReview })),
+);
+const OrganizationPage = lazy(() =>
+  import("./Hosting").then((m) => ({ default: m.OrganizationPage })),
+);
+const Wizard = lazy(() =>
+  import("./Hosting").then((m) => ({ default: m.Wizard })),
+);
+const ManagePage = lazy(() =>
+  import("./Manage").then((m) => ({ default: m.ManagePage })),
+);
+
+function RouteLoading() {
+  useEffect(
+    () => () => {
+      requestAnimationFrame(() => {
+        const main = document.querySelector<HTMLElement>(
+          "main:not([data-route-loading])",
+        );
+        if (main && document.activeElement === document.body)
+          main.focus({ preventScroll: true });
+      });
+    },
+    [],
+  );
+  return (
+    <main className="container narrow" data-route-loading tabIndex={-1}>
+      <Loading message="Getting your circle ready..." />
+    </main>
+  );
+}
+
+class RouteBoundary extends Component<
+  { path: string; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidUpdate(
+    previous: Readonly<{ path: string; children: ReactNode }>,
+  ) {
+    if (this.state.failed && previous.path !== this.props.path)
+      this.setState({ failed: false });
+  }
+  render() {
+    return this.state.failed ? (
+      <main className="container narrow" tabIndex={-1}>
+        <Empty title="This page could not load.">
+          Check your connection, then reload this page.
+          <p>
+            <button
+              className="button secondary"
+              onClick={() => window.location.reload()}
+            >
+              Reload page
+            </button>
+          </p>
+        </Empty>
+      </main>
+    ) : (
+      this.props.children
+    );
+  }
+}
 
 export function App() {
   const location = useLocation();
@@ -99,154 +181,161 @@ export function App() {
           {session.user && <ModeSwitch host={host} />}
         </header>
       )}
-      <Routes>
-        <Route path="/" element={<Welcome />} />
-        <Route path="/discover" element={<Discovery />} />
-        <Route path="/login" element={<AuthPage />} />
-        <Route path="/signup" element={<UserAuthRedirect />} />
-        <Route path="/recovery/*" element={<UserAuthRedirect />} />
-        <Route path="/about" element={<AboutPage />} />
-        <Route path="/privacy" element={<PrivacyPage />} />
-        <Route path="/install" element={<InstallPage />} />
-        <Route path="/events/:eventId" element={<EventPage />} />
-        <Route
-          path="/events/:eventId/arrival"
-          element={<EventPage arrival />}
-        />
-        <Route path="/events/:eventId/host" element={<EventPage hostInfo />} />
-        <Route
-          path="/events/:eventId/share"
-          element={<EventPage shareInitially />}
-        />
-        <Route
-          path="/events/:eventId/report"
-          element={
-            <Protected>
-              <ReportPage />
-            </Protected>
-          }
-        />
-        <Route
-          path="/events/:eventId/reserve"
-          element={
-            <Protected>
-              <ReservePage />
-            </Protected>
-          }
-        />
-        <Route
-          path="/events/:eventId/gifts/*"
-          element={
-            <Protected>
-              <GiftsPage />
-            </Protected>
-          }
-        />
-        <Route path="/invitations/redeem" element={<InvitationPage />} />
-        <Route
-          path="/bookings"
-          element={
-            <Protected>
-              <BookingsPage />
-            </Protected>
-          }
-        />
-        <Route
-          path="/bookings/:bookingId/*"
-          element={
-            <Protected>
-              <BookingPage />
-            </Protected>
-          }
-        />
-        <Route
-          path="/profile/*"
-          element={
-            <Protected>
-              <ProfilePage />
-            </Protected>
-          }
-        />
-        <Route
-          path="/notifications"
-          element={
-            <Protected>
-              <InboxPage />
-            </Protected>
-          }
-        />
-        <Route
-          path="/host/setup"
-          element={
-            <Protected>
-              <HostSetup />
-            </Protected>
-          }
-        />
-        <Route
-          path="/host/review"
-          element={
-            <Protected>
-              <HostReview />
-            </Protected>
-          }
-        />
-        <Route
-          path="/organizations/*"
-          element={
-            <Protected>
-              <OrganizationPage />
-            </Protected>
-          }
-        />
-        <Route
-          path="/host/events/new"
-          element={
-            <Protected>
-              <Wizard />
-            </Protected>
-          }
-        />
-        <Route
-          path="/host/events/:eventId/edit/*"
-          element={
-            <Protected>
-              <Wizard />
-            </Protected>
-          }
-        />
-        <Route
-          path="/host/events/:eventId/*"
-          element={
-            <Protected>
-              <ManagePage />
-            </Protected>
-          }
-        />
-        <Route
-          path="/host/*"
-          element={
-            <Protected>
-              <HostDashboard />
-            </Protected>
-          }
-        />
-        <Route
-          path="*"
-          element={
-            <main className="container narrow" tabIndex={-1}>
-              <Empty title="That page has moved.">
-                Let’s find your way back.
-                <p>
-                  <Link className="button primary" to="/discover">
-                    Explore gatherings
-                  </Link>
-                </p>
-              </Empty>
-            </main>
-          }
-        />
-      </Routes>
+      <RouteBoundary path={location.pathname}>
+        <Suspense fallback={<RouteLoading />}>
+          <Routes>
+            <Route path="/" element={<Welcome />} />
+            <Route path="/discover" element={<Discovery />} />
+            <Route path="/login" element={<AuthPage />} />
+            <Route path="/signup" element={<UserAuthRedirect />} />
+            <Route path="/recovery/*" element={<UserAuthRedirect />} />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/install" element={<InstallPage />} />
+            <Route path="/events/:eventId" element={<EventPage />} />
+            <Route
+              path="/events/:eventId/arrival"
+              element={<EventPage arrival />}
+            />
+            <Route
+              path="/events/:eventId/host"
+              element={<EventPage hostInfo />}
+            />
+            <Route
+              path="/events/:eventId/share"
+              element={<EventPage shareInitially />}
+            />
+            <Route
+              path="/events/:eventId/report"
+              element={
+                <Protected>
+                  <ReportPage />
+                </Protected>
+              }
+            />
+            <Route
+              path="/events/:eventId/reserve"
+              element={
+                <Protected>
+                  <ReservePage />
+                </Protected>
+              }
+            />
+            <Route
+              path="/events/:eventId/gifts/*"
+              element={
+                <Protected>
+                  <GiftsPage />
+                </Protected>
+              }
+            />
+            <Route path="/invitations/redeem" element={<InvitationPage />} />
+            <Route
+              path="/bookings"
+              element={
+                <Protected>
+                  <BookingsPage />
+                </Protected>
+              }
+            />
+            <Route
+              path="/bookings/:bookingId/*"
+              element={
+                <Protected>
+                  <BookingPage />
+                </Protected>
+              }
+            />
+            <Route
+              path="/profile/*"
+              element={
+                <Protected>
+                  <ProfilePage />
+                </Protected>
+              }
+            />
+            <Route
+              path="/notifications"
+              element={
+                <Protected>
+                  <InboxPage />
+                </Protected>
+              }
+            />
+            <Route
+              path="/host/setup"
+              element={
+                <Protected>
+                  <HostSetup />
+                </Protected>
+              }
+            />
+            <Route
+              path="/host/review"
+              element={
+                <Protected>
+                  <HostReview />
+                </Protected>
+              }
+            />
+            <Route
+              path="/organizations/*"
+              element={
+                <Protected>
+                  <OrganizationPage />
+                </Protected>
+              }
+            />
+            <Route
+              path="/host/events/new"
+              element={
+                <Protected>
+                  <Wizard />
+                </Protected>
+              }
+            />
+            <Route
+              path="/host/events/:eventId/edit/*"
+              element={
+                <Protected>
+                  <Wizard />
+                </Protected>
+              }
+            />
+            <Route
+              path="/host/events/:eventId/*"
+              element={
+                <Protected>
+                  <ManagePage />
+                </Protected>
+              }
+            />
+            <Route
+              path="/host/*"
+              element={
+                <Protected>
+                  <HostDashboard />
+                </Protected>
+              }
+            />
+            <Route
+              path="*"
+              element={
+                <main className="container narrow" tabIndex={-1}>
+                  <Empty title="That page has moved.">
+                    Let’s find your way back.
+                    <p>
+                      <Link className="button primary" to="/discover">
+                        Explore gatherings
+                      </Link>
+                    </p>
+                  </Empty>
+                </main>
+              }
+            />
+          </Routes>
+        </Suspense>
+      </RouteBoundary>
       {!landing && !authScreen && (
         <nav
           className="bottom-nav"
@@ -310,6 +399,14 @@ function Welcome() {
         <div className="welcome-photo">
           <img
             src={photos[1]}
+            srcSet={[480, 800, 1200]
+              .map((width) => `${curatedPhoto(1, width)} ${width}w`)
+              .join(", ")}
+            sizes="(min-width: 900px) 45vw, calc(100vw - 48px)"
+            width={1200}
+            height={800}
+            fetchPriority="high"
+            decoding="async"
             alt="A fictional gathering with conversation and a wrapped gift"
           />
           <span className="welcome-note">
@@ -347,213 +444,5 @@ function Welcome() {
         </div>
       </main>
     </div>
-  );
-}
-
-function Discovery() {
-  const [params, setParams] = useSearchParams();
-  const [filter, setFilter] = useState(false);
-  const query = useCursorPage<Event>("/events", ["events"]);
-  async function refresh() {
-    if (params.has("cursor")) query.navigation.first();
-    else await query.refetch();
-  }
-  const city = params.get("city") || "";
-  const [draftCity, setDraftCity] = useState(city),
-    [draftPrice, setDraftPrice] = useState(params.get("price") || ""),
-    [draftCategory, setDraftCategory] = useState(params.get("category") || ""),
-    [draftGift, setDraftGift] = useState(params.get("gift") === "true"),
-    [from, setFrom] = useState("");
-  const theme = params.get("theme") || "";
-  function chooseTheme(t: Theme) {
-    const next = new URLSearchParams(params);
-    next.get("theme") === t ? next.delete("theme") : next.set("theme", t);
-    next.delete("page");
-    next.delete("cursor");
-    setParams(next);
-  }
-  return (
-    <PullToRefresh refresh={refresh} busy={query.isFetching}>
-      <main className="container discovery-page" tabIndex={-1}>
-        <div className="welcome-greeting">
-          <MapPin size={16} />
-          {city || "Choose your city. Find your people."}
-        </div>
-        <div className="row">
-          <div>
-            <div className="eyebrow">A place to begin</div>
-            <h1>
-              There’s a seat
-              <br />
-              <em>with your name on it.</em>
-            </h1>
-          </div>
-          <button
-            className="icon-button"
-            aria-label="Filter gatherings"
-            onClick={() => setFilter(true)}
-          >
-            <SlidersHorizontal size={21} />
-          </button>
-        </div>
-        <div className="filter-bar">
-          {(["christmas", "new_year", "coffee"] as Theme[]).map((t) => (
-            <button
-              key={t}
-              className={`chip ${theme === t ? "selected" : ""}`}
-              onClick={() => chooseTheme(t)}
-            >
-              {t === "new_year"
-                ? "New Year"
-                : t === "christmas"
-                  ? "Christmas"
-                  : "Coffee"}
-            </button>
-          ))}
-          <button className="chip" onClick={() => setFilter(true)}>
-            All filters
-          </button>
-        </div>
-        <div className="row section-heading">
-          <h2>{city ? `Around ${city}` : "Find your next gathering"}</h2>
-          <button
-            type="button"
-            className="icon-button refresh-button"
-            aria-label="Refresh gatherings"
-            aria-busy={query.isFetching}
-            disabled={query.isFetching}
-            onClick={() => void refresh()}
-          >
-            <RefreshCw size={20} />
-          </button>
-        </div>
-        {query.data && (
-          <p className="small muted results-count">
-            {query.data.items.length}{" "}
-            {query.data.items.length === 1
-              ? "gathering shown"
-              : "gatherings shown"}{" "}
-            · Pull down to refresh, or use the refresh button.
-          </p>
-        )}
-        {query.isFetching && !query.isPending && (
-          <Loading message="Refreshing your circle…" compact />
-        )}
-        {query.isPending ? (
-          <Loading message="Finding a seat for you…" />
-        ) : query.error ? (
-          <ErrorPanel error={query.error} retry={() => query.refetch()} />
-        ) : query.data?.items.length ? (
-          <>
-            <div className="event-grid">
-              {query.data.items.map((event) => (
-                <EventCard key={event.id} event={event} />
-              ))}
-            </div>
-          </>
-        ) : (
-          <Empty title="Nothing nearby yet.">
-            Try another city or date. A new circle might be just around the
-            corner.
-            <p>
-              <Button variant="secondary" onClick={() => setFilter(true)}>
-                Change filters
-              </Button>
-            </p>
-          </Empty>
-        )}
-        <CursorControls navigation={query.navigation} />
-        <p className="footer-note">
-          Curated covers are fictional illustrations; hosts may upload their own
-          photos. Prices and checkout are simulated during this pilot.
-        </p>
-        {filter && (
-          <Dialog title="Find a gathering" onClose={() => setFilter(false)}>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const n = new URLSearchParams(params);
-                for (const [k, v] of Object.entries({
-                  city: draftCity,
-                  price: draftPrice,
-                  category: draftCategory,
-                  gift: draftGift ? "true" : "",
-                  date_from: from
-                    ? new Date(`${from}T00:00:00`).toISOString()
-                    : "",
-                })) {
-                  v ? n.set(k, v) : n.delete(k);
-                }
-                n.delete("page");
-                n.delete("cursor");
-                setParams(n);
-                setFilter(false);
-              }}
-            >
-              <Field label="City">
-                <input
-                  value={draftCity}
-                  placeholder="Type a city"
-                  onChange={(e) => setDraftCity(e.target.value)}
-                />
-              </Field>
-              <Field label="From date">
-                <input
-                  type="date"
-                  value={from}
-                  onChange={(e) => setFrom(e.target.value)}
-                />
-              </Field>
-              <Field label="Category">
-                <select
-                  value={draftCategory}
-                  onChange={(e) => setDraftCategory(e.target.value)}
-                >
-                  <option value="">All gatherings</option>
-                  {[
-                    "christmas",
-                    "new_year",
-                    "birthday",
-                    "coffee",
-                    "books",
-                    "games",
-                    "food",
-                    "alumni",
-                    "community",
-                    "celebration",
-                    "custom",
-                  ].map((c) => (
-                    <option key={c} value={c}>
-                      {c.replace("_", " ")}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Price">
-                <select
-                  value={draftPrice}
-                  onChange={(e) => setDraftPrice(e.target.value)}
-                >
-                  <option value="">Free or demo paid</option>
-                  <option value="free">Free</option>
-                  <option value="paid">Demo paid</option>
-                </select>
-              </Field>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={draftGift}
-                  onChange={(e) => setDraftGift(e.target.checked)}
-                />
-                Gift exchange available
-              </label>
-              <Button className="full" style={{ marginTop: 25 }}>
-                Show gatherings
-              </Button>
-            </form>
-          </Dialog>
-        )}
-      </main>
-    </PullToRefresh>
   );
 }

@@ -1,42 +1,27 @@
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Download, Share2, Smartphone } from "lucide-react";
 import { Back, Button, Mark, Notice } from "../../../packages/ui/src";
 
-type InstallPrompt = Event & {
-  prompt(): Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-};
-let availablePrompt: InstallPrompt | null = null;
-const subscribers = new Set<() => void>();
-// Capture the browser event even when the install screen has not been opened.
-window.addEventListener("beforeinstallprompt", (event) => {
-  event.preventDefault();
-  availablePrompt = event as InstallPrompt;
-  subscribers.forEach((notify) => notify());
-});
-window.addEventListener("appinstalled", () => {
-  availablePrompt = null;
-  subscribers.forEach((notify) => notify());
-});
+import {
+  getInstallPrompt,
+  subscribeInstallPrompt,
+  takeInstallPrompt,
+} from "./installPrompt";
 
 export function InstallPage() {
-  const [, update] = useState(0);
+  const availablePrompt = useSyncExternalStore(
+    subscribeInstallPrompt,
+    getInstallPrompt,
+    () => null,
+  );
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const standalone =
     matchMedia("(display-mode: standalone)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone;
-  useEffect(() => {
-    const notify = () => update((value) => value + 1);
-    subscribers.add(notify);
-    return () => {
-      subscribers.delete(notify);
-    };
-  }, []);
   async function install() {
-    const prompt = availablePrompt;
+    const prompt = takeInstallPrompt();
     if (!prompt) return;
-    availablePrompt = null;
     setPending(true);
     try {
       await prompt.prompt();
