@@ -16,6 +16,11 @@ export default defineConfig({
   projects: [
     { name: "mobile", testMatch: /(?:mobile|covers|gifts|wizard)\.spec\.ts/ },
     {
+      name: "performance-production",
+      testMatch: "performance.mobile.spec.ts",
+      use: { baseURL: "http://127.0.0.1:5183" },
+    },
+    {
       name: "pwa",
       testMatch: "pwa.spec.ts",
       use: { baseURL: "http://127.0.0.1:5183" },

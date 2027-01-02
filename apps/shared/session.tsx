@@ -126,7 +126,11 @@ export function useAction<T = unknown>(
 export function NavigationEffects() {
   const location = useLocation();
   const positions = useRef(new Map<string, number>());
-  const navigationKey = `${location.pathname}:${new URLSearchParams(location.search).get("cursor") || ""}`;
+  const navigationKey = `${location.pathname}:${
+    location.pathname === "/discover"
+      ? location.search
+      : new URLSearchParams(location.search).get("cursor") || ""
+  }`;
   const previousKey = useRef(navigationKey);
   useEffect(() => {
     const key = location.key;

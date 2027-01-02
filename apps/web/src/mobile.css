@@ -454,3 +454,44 @@ html:has(.discovery-page) {
     animation: none;
   }
 }
+
+/* Discovery keeps the page shell stable while requests and route chunks load. */
+.discovery-skeleton-card {
+  min-width: 0;
+}
+.discovery-skeleton .discovery-skeleton-image {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  border-radius: 24px;
+}
+.discovery-skeleton .wide {
+  margin-top: 20px;
+}
+.feed-sentinel {
+  height: 1px;
+}
+.feed-controls {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin: 24px 0;
+}
+.virtual-event-feed {
+  position: relative;
+  width: 100%;
+  overflow-anchor: none;
+}
+.virtual-event-row {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  gap: 23px;
+  align-items: stretch;
+}
+.virtual-event-row .event-card {
+  height: 100%;
+}
+
+/* Prevent browser scroll anchoring from following footer controls when cards append. */
+.discovery-page { overflow-anchor: none; }
